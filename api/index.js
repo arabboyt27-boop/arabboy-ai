@@ -16,20 +16,37 @@ module.exports = async (req, res) => {
     const chatId = message.chat.id;
     const userText = message.text || '';
 
-    let answer = '';
+        let answer = '';
 
     if (userText === '/start') {
       answer = `🚀 ARABBOY AI ga xush kelibsiz!
 
-Men sizning universal AI yordamchingizman.
+Quyidagi xizmatlardan birini tanlang:
 
-🤖 Sun'iy intellekt
-🌐 Tarjima
-📚 Ta'lim va tarix
+📚 Tarix va ta'lim
+🌐 Tarjimon
+🧮 Matematika
 💻 Dasturlash
-✍️ Matn va taqdimotlar
+✍️ Referat va taqdimot
 
 Istalgan savolingizni yozing!`;
+
+    } else if (
+      userText === '📚 Tarix va ta’lim' ||
+      userText === 'Tarix va ta’lim'
+    ) {
+      answer = `📚 TARIX VA TA'LIM
+
+Men sizga quyidagilarda yordam beraman:
+
+1. Tarixiy mavzular
+2. Referat va mustaqil ish
+3. Test savollari
+4. Darslarni tushuntirish
+5. Taqdimot materiallari
+
+Qaysi mavzu kerak? Yozib yuboring.`;
+
     } else if (!userText) {
       answer = 'Hozircha menga matnli xabar yuboring 😊';
     } else if (!GEMINI_KEY) {
