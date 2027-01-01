@@ -52,7 +52,14 @@ Qaysi mavzu kerak? Yozib yuboring.`;
     } else if (!GEMINI_KEY) {
       answer = 'AI kaliti topilmadi. Administrator sozlamalarni tekshirsin.';
     } else {
-      const response = await fetch(
+    await fetch(`https://api.telegram.org/bot${TOKEN}/sendChatAction`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    chat_id: chatId,
+    action: 'typing'
+  })
+});  const response = await fetch(
         'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
         {
           method: 'POST',
