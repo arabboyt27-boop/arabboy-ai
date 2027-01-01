@@ -173,41 +173,51 @@ generationConfig: {
       }
     }
 
-    const chunks = answer.match(/[\s\S]{1,4000}/g) || ['Javob yo‘q'];
+  
+const chunks = answer.match(/[\s\S]{1,4000}/g) || ['Javob yo‘q'];
 
-    for (const chunk of chunks) {
-      await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: chunk,
-keyboard: [
-  ['📚 Tarix va ta’lim'],
-  ['🌐 Tarjimon', '🧮 Matematika'],
-  ['💻 Dasturlash'],
-  ['✍️ Referat va taqdimot'],
-  ['🎮 O‘yinlar']
-],
-          resize_keyboard: true
-        } : userText === '🌐 Tarjimon' ? {
-          keyboard: [
-            ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
-            ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
-            ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
-            ['⬅️ Bosh menyu']
-          ],
-          resize_keyboard: true
-        } : undefined)
-        })
-      });
-    }
+for (const chunk of chunks) {
+  await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: chunk,
+      reply_markup: keyboard || (
+        userText === '/start' || userText === '⬅️ Bosh menyu'
+          ? {
+              keyboard: [
+                ['📚 Tarix va ta’lim'],
+                ['🌐 Tarjimon', '🧮 Matematika'],
+                ['💻 Dasturlash'],
+                ['✍️ Referat va taqdimot'],
+                ['🎮 O‘yinlar']
+              ],
+              resize_keyboard: true
+            }
+          : userText === '🌐 Tarjimon'
+            ? {
+                keyboard: [
+                  ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
+                  ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
+                  ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
+                  ['⬅️ Bosh menyu']
+                ],
+                resize_keyboard: true
+              }
+            : undefined
+      )
+    })
+  });
+}
 
-    return res.status(200).send('OK');
-  } catch (error) {
-    console.error('Server xatosi:', error);
-    return res.status(200).send('OK');
-  }
+return res.status(200).send('OK');
+
+} catch (error) {
+  console.error('Server xatosi:', error);
+  return res.status(200).send('OK');
+}
 };
+
