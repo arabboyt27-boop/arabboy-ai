@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
         let answer = '';
 
    if (userText === '🌐 Tarjimon') {
-  answer = '🌐 Tarjima qilmoqchi bo‘lgan matningizni yuboring va qaysi tilga tarjima qilishni yozing.';
+  answer = '🌐 TARJIMON\n\nTarjima qilinadigan tilni tanlang:';
 } else if (userText === '/start') {
       answer = `🚀 ARABBOY AI ga xush kelibsiz!
 
@@ -112,15 +112,23 @@ generationConfig: {
         body: JSON.stringify({
           chat_id: chatId,
           text: chunk,
-          reply_markup: userText === '/start' ? {
-            keyboard: [
-              ['📚 Tarix va ta’lim'],
-              ['🌐 Tarjimon', '🧮 Matematika'],
-              ['💻 Dasturlash'],
-              ['✍️ Referat va taqdimot']
-            ],
-            resize_keyboard: true
-          } : undefined
+         reply_markup: userText === '/start' ? {
+  keyboard: [
+    ['📚 Tarix va ta’lim'],
+    ['🌐 Tarjimon', '🧮 Matematika'],
+    ['💻 Dasturlash'],
+    ['✍️ Referat va taqdimot']
+  ],
+  resize_keyboard: true
+} : userText === '🌐 Tarjimon' ? {
+  keyboard: [
+    ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
+    ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
+    ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
+    ['⬅️ Bosh menyu']
+  ],
+  resize_keyboard: true
+} : undefined
         })
       });
     }
