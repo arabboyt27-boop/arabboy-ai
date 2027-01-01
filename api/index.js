@@ -1,7 +1,10 @@
 const TOKEN = process.env.BOT_TOKEN;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
 const { Redis } = require('@upstash/redis');
-const redis = Redis.fromEnv();
+const redis = new Redis({
+  url: process.env.KV_REST_API_URL,
+  token: process.env.KV_REST_API_TOKEN
+});
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(200).send('ARABBOY AI ishlayapti!');
@@ -16,10 +19,51 @@ module.exports = async (req, res) => {
 
     const chatId = message.chat.id;
     const userText = message.text || '';
+if (userText === '/start' || userText === '⬅️ Bosh menyu') {
+  await redis.del(`language:${chatId}`);
+}
 
-        let answer = '';
+const selectedLanguage = await redis.get(`language:${chatId}`);
 
-   if (userText === '🌐 Tarjimon') {
+let answer = '';
+let keyboard = undefined;
+
+const languages = {
+  '🇺🇿 O‘zbekcha': 'o‘zbek tiliga',
+  '🇷🇺 Ruscha': 'rus tiliga',
+  '🇬🇧 Inglizcha': 'ingliz tiliga',
+  '🇰🇷 Koreyscha': 'koreys tiliga',
+  '🇹🇷 Turkcha': 'turk tiliga',
+  '🇸🇦 Arabcha': 'arab tiliga'
+};
+
+if (languages[userText]) {
+  await redis.set(`language:${chatId}`, languages[userText]);
+  answer = `✅ Tarjima tili: ${languages[userText]}
+
+Endi tarjima qilinadigan matnni yuboring.`;
+  keyboard = {
+    keyboard: [
+      ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
+      ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
+      ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
+      ['⬅️ Bosh menyu']
+    ],
+    resize_keyboard: true
+  };
+}
+ else if (userText === '⬅️ Bosh menyu') {
+  answer = '🏠 Bosh menyuga qaytdingiz!';
+  keyboard = {
+    keyboard: [
+      ['📚 Tarix va ta’lim'],
+      ['🌐 Tarjimon', '🧮 Matematika'],
+      ['💻 Dasturlash'],
+      ['✍️ Referat va taqdimot']
+    ],
+    resize_keyboard: true
+  };
+} else if (userText === '🌐 Tarjimon') {
   answer = '🌐 TARJIMON\n\nTarjima qilinadigan tilni tanlang:';
 } else if (userText === '/start') {
       answer = `🚀 ARABBOY AI ga xush kelibsiz!
@@ -73,7 +117,9 @@ Qaysi mavzu kerak? Yozib yuboring.`;
           body: JSON.stringify({
             systemInstruction: {
               parts: [{
-                text: 'Sen ARABBOY AI nomli foydali, bilimdon va xushmuomala yordamchisan. Foydalanuvchiga o‘zbek tilida javob ber. Boshqa tilda so‘ralsa, o‘sha tilda javob ber.'
+                text: selectedLanguage
+  ? `Sen professional tarjimonsan. Foydalanuvchi yuborgan matnni ${selectedLanguage} ga tarjima qil. Faqat tarjimani chiqar, ortiqcha izoh yozma.`
+  : 'Sen ARABBOY AI nomli foydali, bilimdon va xushmuomala yordamchisan. Foydalanuvchiga o‘zbek tilida javob ber. Boshqa tilda so‘ralsa, o‘sha tilda javob ber.'
               }]
             },
            contents: [{
@@ -113,29 +159,28 @@ generationConfig: {
         body: JSON.stringify({
           chat_id: chatId,
           text: chunk,
-         reply_markup: userText === '/start' ? {
-  keyboard: [
-    ['📚 Tarix va ta’lim'],
-    ['🌐 Tarjimon', '🧮 Matematika'],
-    ['💻 Dasturlash'],
-    ['✍️ Referat va taqdimot']
-  ],
-  resize_keyboard: true
-} : userText === '🌐 Tarjimon' ? {
-  keyboard: [
-    ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
-    ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
-    ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
-    ['⬅️ Bosh menyu']
-  ],
-  resize_keyboard: true
-} : undefined
+              reply_markup: keyboard || (userText === '/start' ? {
+          keyboard: [
+            ['📚 Tarix va ta’lim'],
+            ['🌐 Tarjimon', '🧮 Matematika'],
+            ['💻 Dasturlash'],
+            ['✍️ Referat va taqdimot']
+          ],
+          resize_keyboard: true
+        } : userText === '🌐 Tarjimon' ? {
+          keyboard: [
+            ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
+            ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
+            ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
+            ['⬅️ Bosh menyu']
+          ],
+          resize_keyboard: true
+        } : undefined)
         })
       });
     }
 
     return res.status(200).send('OK');
-
   } catch (error) {
     console.error('Server xatosi:', error);
     return res.status(200).send('OK');
