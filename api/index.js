@@ -66,9 +66,14 @@ Qaysi mavzu kerak? Yozib yuboring.`;
                 text: 'Sen ARABBOY AI nomli foydali, bilimdon va xushmuomala yordamchisan. Foydalanuvchiga o‘zbek tilida javob ber. Boshqa tilda so‘ralsa, o‘sha tilda javob ber.'
               }]
             },
-            contents: [{
-              parts: [{ text: userText }]
-            }]
+           contents: [{
+  parts: [{ text: userText }]
+}],
+generationConfig: {
+  thinkingConfig: {
+    thinkingLevel: "LOW"
+  }
+}
           })
         }
       );
