@@ -18,7 +18,9 @@ module.exports = async (req, res) => {
 
         let answer = '';
 
-    if (userText === '/start') {
+   if (userText === '🌐 Tarjimon') {
+  answer = '🌐 Tarjima qilmoqchi bo‘lgan matningizni yuboring va qaysi tilga tarjima qilishni yozing.';
+} else if (userText === '/start') {
       answer = `🚀 ARABBOY AI ga xush kelibsiz!
 
 Quyidagi xizmatlardan birini tanlang:
