@@ -161,16 +161,16 @@ generationConfig: {
 
       const data = await response.json();
 
-      if (!response.ok) {
-        console.error('Gemini xatosi:', data);
-        answer = 'Kechirasiz, AI xizmatida vaqtinchalik xatolik yuz berdi.';
-      } else {
-        answer =
-          data.candidates?.[0]?.content?.parts
-            ?.map(part => part.text || '')
-            .join('')
-            .trim() || 'Javob tayyorlashda xatolik yuz berdi.';
-      }
+    if (!response.ok) {
+  console.error('Gemini xatosi:', data);
+  answer = `Gemini xatosi (${response.status}): ${data.error?.message || 'Noma’lum xato'}`;
+} else {
+  answer =
+    data.candidates?.[0]?.content?.parts
+      ?.map(part => part.text || '')
+      .join('')
+      .trim() || 'Javob tayyorlashda xatolik yuz berdi.';
+}
     }
 
   
