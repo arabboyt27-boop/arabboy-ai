@@ -1,6 +1,7 @@
 const TOKEN = process.env.BOT_TOKEN;
 const GEMINI_KEY = process.env.GEMINI_API_KEY;
-
+const { Redis } = require('@upstash/redis');
+const redis = Redis.fromEnv();
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(200).send('ARABBOY AI ishlayapti!');
