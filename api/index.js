@@ -59,7 +59,8 @@ Endi tarjima qilinadigan matnni yuboring.`;
       ['📚 Tarix va ta’lim'],
       ['🌐 Tarjimon', '🧮 Matematika'],
       ['💻 Dasturlash'],
-      ['✍️ Referat va taqdimot']
+      ['✍️ Referat va taqdimot'] 
+     ['🎮 O‘yinlar']
     ],
     resize_keyboard: true
   };
