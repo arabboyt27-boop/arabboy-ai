@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARABBOY AI — Tarixiy xarita</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;
+  font-family:Arial,sans-serif;
+  background:linear-gradient(135deg,#101b35,#173d52);
+  color:white;text-align:center
+}
+.container{max-width:650px;margin:auto}
+h1{color:#ffd54a;font-size:27px}
+.card{
+  background:#ffffff12;
+  border:1px solid #ffffff25;
+  border-radius:18px;
+  padding:18px;margin:15px 0
+}
+.map{
+  background:#e8dfbd;
+  border-radius:15px;
+  padding:10px;
+  color:#243047
+}
+svg{width:100%;height:auto}
+.region{cursor:pointer;stroke:#604b2b;stroke-width:2}
+.region:hover{opacity:.75}
+.region.active{stroke:#e63946;stroke-width:5}
+button{
+  background:#ffca28;color:#18243b;
+  border:0;border-radius:12px;
+  padding:13px;margin:5px;
+  font-weight:bold;font-size:15px;
+  cursor:pointer
+}
+button:disabled{opacity:.5}
+.option{display:block;width:100%;margin:9px 0}
+#feedback{font-weight:bold;min-height:25px}
+#score{color:#ffd54a;font-size:19px}
+.small{color:#cbd5e1;font-size:13px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🐝 ARABBOY AI</h1>
+<h3>🗺 TARIXIY XARITA</h3>
+
+<div class="card">
+  <h3>👑 Amir Temur davlati</h3>
+  <p id="question">Xaritada Samarqand joylashgan hududni tanlang.</p>
+  <div class="map">
+    <svg viewBox="0 0 500 330" aria-label="Tarixiy hududlarning sxematik xaritasi">
+      <path d="M65 80 L150 35 L240 60 L300 35 L410 90 L450 170 L390 245 L290 285 L180 250 L90 220 L40 145Z"
+      fill="#d8c99b" stroke="#604b2b" stroke-width="3"/>
+      
+      <path class="region" data-name="Xorazm" fill="#b5c98c"
+      d="M75 100 L150 65 L175 125 L135 170 L65 150Z"/>
+      <path class="region" data-name="Samarqand" fill="#e8b85c"
+      d="M175 125 L245 95 L285 150 L245 205 L165 185Z"/>
+      <path class="region" data-name="Xuroson" fill="#a9c5d6"
+      d="M245 205 L285 150 L370 165 L390 235 L300 270 L245 240Z"/>
+      <path class="region" data-name="Eron" fill="#c6a3c8"
+      d="M65 150 L135 170 L165 185 L180 250 L100 220 L45 175Z"/>
+      <path class="region" data-name="Iroq" fill="#d9a58c"
+      d="M370 165 L425 115 L450 175 L410 225 L390 235Z"/>
+
+      <g font-size="14" font-weight="bold" fill="#243047" text-anchor="middle">
+        <text x="115" y="115">Xorazm</text>
+        <text x="225" y="155">Samarqand</text>
+        <text x="320" y="215">Xuroson</text>
+        <text x="105" y="200">Eron</text>
+        <text x="410" y="175">Iroq</text>
+      </g>
+    </svg>
+  </div>
+  <p class="small">Eslatma: bu o‘quv mashqi uchun sxematik xarita, aniq tarixiy chegara xaritasi emas.</p>
+</div>
+
+<div class="card">
+  <p id="score">🏆 Ball: 0</p>
+  <p id="progress">Savol 1 / 5</p>
+  <div id="options"></div>
+  <p id="feedback"></p>
+  <button id="next" onclick="nextQuestion()" hidden>Keyingi savol ➜</button>
+</div>
+
+<button onclick="location.reload()">🔄 Qayta boshlash</button>
+</div>
+
+<script>
+const questions = [
+ {q:"Amir Temur davlatining poytaxti qaysi shahar edi?",
+  a:["Buxoro","Samarqand","Xiva","Toshkent"],c:1},
+ {q:"Amir Temur qaysi sulolaga asos solgan?",
+  a:["Shayboniylar","Boburiylar","Temuriylar","Saljuqiylar"],c:2},
+ {q:"Temuriylar davrida mashhur rasadxona qaysi shaharda qurilgan?",
+  a:["Samarqand","Rim","Dehli","Bag‘dod"],c:0},
+ {q:"Amir Temur qaysi yilda tug‘ilgan?",
+  a:["1220","1336","1405","1501"],c:1},
+ {q:"Amir Temur davlati tarixida qaysi shahar muhim markaz bo‘lgan?",
+  a:["Parij","London","Samarqand","Madrid"],c:2}
+];
+
+let index=0, score=0, answered=false;
+
+function showQuestion(){
+ const q=questions[index];
+ document.getElementById("question").textContent=q.q;
+ document.getElementById("progress").textContent=
+   `Savol ${index+1} / ${questions.length}`;
+ document.getElementById("feedback").textContent="";
+ document.getElementById("next").hidden=true;
+ document.getElementById("options").innerHTML="";
+ answered=false;
+
+ q.a.forEach((answer,i)=>{
+  const b=document.createElement("button");
+  b.className="option";
+  b.textContent=answer;
+  b.onclick=()=>choose(i);
+  document.getElementById("options").appendChild(b);
+ });
+}
+
+function choose(i){
+ if(answered)return;
+ answered=true;
+ const q=questions[index];
+ const buttons=document.querySelectorAll(".option");
+ buttons.forEach(b=>b.disabled=true);
+
+ if(i===q.c){
+  score++;
+  document.getElementById("feedback").textContent="✅ To‘g‘ri javob!";
+ }else{
+  document.getElementById("feedback").textContent=
+   "❌ To‘g‘ri javob: "+q.a[q.c];
+ }
+ document.getElementById("score").textContent="🏆 Ball: "+score;
+ document.getElementById("next").hidden=false;
+}
+
+function nextQuestion(){
+ index++;
+ if(index>=questions.length){
+  document.querySelector(".card:last-of-type").innerHTML=
+   `<h2>🏁 O‘yin tugadi!</h2>
+    <h1>${score} / ${questions.length}</h1>
+    <p>Natijangiz!</p>
+    <button onclick="location.reload()">Qayta o‘ynash</button>`;
+  return;
+ }
+ showQuestion();
+}
+showQuestion();
+</script>
+</body>
+</html>
