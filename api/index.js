@@ -104,10 +104,21 @@ generationConfig: {
     for (const chunk of chunks) {
       await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json'
+        },
         body: JSON.stringify({
           chat_id: chatId,
-          text: chunk
+          text: chunk,
+          reply_markup: userText === '/start' ? {
+            keyboard: [
+              ['📚 Tarix va ta’lim'],
+              ['🌐 Tarjimon', '🧮 Matematika'],
+              ['💻 Dasturlash'],
+              ['✍️ Referat va taqdimot']
+            ],
+            resize_keyboard: true
+          } : undefined
         })
       });
     }
