@@ -1,4 +1,5 @@
 const TOKEN = process.env.BOT_TOKEN;
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
@@ -13,46 +14,73 @@ module.exports = async (req, res) => {
     }
 
     const chatId = message.chat.id;
-    const text = message.text || '';
+    const userText = message.text || '';
 
-    let answer;
+    let answer = '';
 
-    if (text === '/start') {
+    if (userText === '/start') {
       answer = `🚀 ARABBOY AI ga xush kelibsiz!
 
-Men sizning universal sun'iy intellekt yordamchingizman.
+Men sizning universal AI yordamchingizman.
 
-🤖 AI yordamchi
-🌐 Tarjimon
-📚 Ta'lim
-💻 Dasturlash`;
+🤖 Sun'iy intellekt
+🌐 Tarjima
+📚 Ta'lim va tarix
+💻 Dasturlash
+✍️ Matn va taqdimotlar
+
+Istalgan savolingizni yozing!`;
+    } else if (!userText) {
+      answer = 'Hozircha menga matnli xabar yuboring 😊';
+    } else if (!GEMINI_KEY) {
+      answer = 'AI kaliti topilmadi. Administrator sozlamalarni tekshirsin.';
     } else {
-      answer = `🤖 ARABBOY AI
+      const response = await fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': GEMINI_KEY
+          },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{
+                text: 'Sen ARABBOY AI nomli foydali, bilimdon va xushmuomala yordamchisan. Foydalanuvchiga o‘zbek tilida javob ber. Boshqa tilda so‘ralsa, o‘sha tilda javob ber.'
+              }]
+            },
+            contents: [{
+              parts: [{ text: userText }]
+            }]
+          })
+        }
+      );
 
-Xabaringiz qabul qilindi:
-${text}
+      const data = await response.json();
 
-Tez orada yangi xizmatlar ishga tushadi!`;
+      if (!response.ok) {
+        console.error('Gemini xatosi:', data);
+        answer = 'Kechirasiz, AI xizmatida vaqtinchalik xatolik yuz berdi.';
+      } else {
+        answer =
+          data.candidates?.[0]?.content?.parts
+            ?.map(part => part.text || '')
+            .join('')
+            .trim() || 'Javob tayyorlashda xatolik yuz berdi.';
+      }
     }
 
-    const response = await fetch(
-      `https://api.telegram.org/bot${TOKEN}/sendMessage`,
-      {
+    const chunks = answer.match(/[\s\S]{1,4000}/g) || ['Javob yo‘q'];
+
+    for (const chunk of chunks) {
+      await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          text: answer
+          text: chunk
         })
-      }
-    );
-
-    const result = await response.json();
-
-    if (!result.ok) {
-      console.error('Telegram xatosi:', result);
+      });
     }
 
     return res.status(200).send('OK');
