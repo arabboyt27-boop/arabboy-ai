@@ -59,7 +59,7 @@ Endi tarjima qilinadigan matnni yuboring.`;
       ['📚 Tarix va ta’lim'],
       ['🌐 Tarjimon', '🧮 Matematika'],
       ['💻 Dasturlash'],
-      ['✍️ Referat va taqdimot'] 
+      ['✍️ Referat va taqdimot'], 
      ['🎮 O‘yinlar']
     ],
     resize_keyboard: true
@@ -76,7 +76,7 @@ Quyidagi xizmatlardan birini tanlang:
 🧮 Matematika
 💻 Dasturlash
 ✍️ Referat va taqdimot
-
+   🎮 O‘yinlar
 Istalgan savolingizni yozing!`;
 
     } else if (
@@ -94,7 +94,31 @@ Men sizga quyidagilarda yordam beraman:
 5. Taqdimot materiallari
 
 Qaysi mavzu kerak? Yozib yuboring.`;
+} else if (userText === '🎮 O‘yinlar') {
+  answer = `🎮 ARABBOY AI O‘YINLAR MARKAZI
 
+Qaysi turdagi o‘yinni o‘ynaymiz?
+
+📝 Test
+🧠 Zakovat
+🔗 Moslashtirish
+🔍 Kimligini top
+🗺 Xarita
+⚡ Tezkor savol
+🧩 Mantiqiy boshqotirma
+
+Avval o‘yin turini tanlang!`;
+
+  keyboard = {
+    keyboard: [
+      ['📝 Test', '🧠 Zakovat'],
+      ['🔗 Moslashtirish', '🔍 Kimligini top'],
+      ['🗺 Xarita', '⚡ Tezkor savol'],
+      ['🧩 Mantiqiy boshqotirma'],
+      ['⬅️ Bosh menyu']
+    ],
+    resize_keyboard: true
+  };
     } else if (!userText) {
       answer = 'Hozircha menga matnli xabar yuboring 😊';
     } else if (!GEMINI_KEY) {
@@ -160,13 +184,13 @@ generationConfig: {
         body: JSON.stringify({
           chat_id: chatId,
           text: chunk,
-              reply_markup: keyboard || (userText === '/start' ? {
-          keyboard: [
-            ['📚 Tarix va ta’lim'],
-            ['🌐 Tarjimon', '🧮 Matematika'],
-            ['💻 Dasturlash'],
-            ['✍️ Referat va taqdimot']
-          ],
+keyboard: [
+  ['📚 Tarix va ta’lim'],
+  ['🌐 Tarjimon', '🧮 Matematika'],
+  ['💻 Dasturlash'],
+  ['✍️ Referat va taqdimot'],
+  ['🎮 O‘yinlar']
+],
           resize_keyboard: true
         } : userText === '🌐 Tarjimon' ? {
           keyboard: [
