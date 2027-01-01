@@ -135,7 +135,15 @@ Avval o‘yin turini tanlang!`;
       };
 
     } else if (
-      userText === '📝 Test' ||
+    [
+  '📝 Test',
+  '🧠 Zakovat',
+  '🔗 Moslashtirish',
+  '🔍 Kimligini top',
+  '🗺 Xarita',
+  '⚡ Tezkor savol',
+  '🧩 Mantiqiy boshqotirma'
+].includes(userText) ||
       await redis.get(`game:${chatId}`)
     ) {
       const game = await handleGame(chatId, userText, redis);
