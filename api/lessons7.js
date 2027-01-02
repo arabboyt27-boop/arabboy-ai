@@ -1,36 +1,8 @@
 
-// ARABBOY AI — 7–10-sinflar uchun avtomatik tarix darslari
 
-let cachedModel = null;
+// ARABBOY AI — OpenAI orqali 7–10-sinflar uchun tarix darslari
 
-async function getGeminiModel(apiKey) {
-  if (cachedModel) return cachedModel;
-
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
-  );
-
-  if (!response.ok) {
-    throw new Error("Gemini modellari ro‘yxatini olishda xatolik.");
-  }
-
-  const data = await response.json();
-  const models = (data.models || []).filter(model =>
-    (model.supportedGenerationMethods || []).includes("generateContent")
-  );
-
-  const preferred =
-    models.find(model => model.name === "models/gemini-flash-latest") ||
-    models.find(model => /flash/i.test(model.name)) ||
-    models[0];
-
-  if (!preferred) {
-    throw new Error("Gemini API uchun mos model topilmadi.");
-  }
-
-  cachedModel = preferred.name.replace(/^models\//, "");
-  return cachedModel;
-}
+const OPENAI_MODEL = "gpt-4o-mini";
 
 function cleanJson(text) {
   let result = String(text || "").trim();
@@ -42,7 +14,7 @@ function cleanJson(text) {
   const last = result.lastIndexOf("}");
 
   if (first === -1 || last === -1) {
-    throw new Error("Gemini javobida JSON topilmadi.");
+    throw new Error("OpenAI javobida JSON topilmadi.");
   }
 
   return JSON.parse(result.slice(first, last + 1));
@@ -50,96 +22,100 @@ function cleanJson(text) {
 
 function validateLesson(data, title) {
   if (!data || typeof data !== "object") {
-    throw new Error("Dars ma’lumotlari noto‘g‘ri.");
+    throw new Error("Dars ma'lumotlari noto'g'ri.");
   }
 
   const lesson = {
     title: String(data.title || title),
     text: String(data.text || ""),
-    dates: Array.isArray(data.dates) ? data.dates : [],
-    people: Array.isArray(data.people) ? data.people : [],
-    tests: Array.isArray(data.tests) ? data.tests : []
+    dates: Array.isArray(data.dates)
+      ? data.dates.map(String)
+      : [],
+    people: Array.isArray(data.people)
+      ? data.people.map(String)
+      : [],
+    tests: Array.isArray(data.tests)
+      ? data.tests.slice(0, 15).map(item => ({
+          q: String(item.q || ""),
+          a: Array.isArray(item.a)
+            ? item.a.slice(0, 4).map(String)
+            : [],
+          c: Number(item.c)
+        })).filter(item =>
+          item.q &&
+          item.a.length === 4 &&
+          Number.isInteger(item.c) &&
+          item.c >= 0 &&
+          item.c <= 3
+        )
+      : []
   };
 
-  lesson.tests = lesson.tests.slice(0, 15).map(item => ({
-    q: String(item.q || ""),
-    a: Array.isArray(item.a) ? item.a.slice(0, 4).map(String) : [],
-    c: Number(item.c)
-  })).filter(item =>
-    item.q &&
-    item.a.length === 4 &&
-    Number.isInteger(item.c) &&
-    item.c >= 0 &&
-    item.c <= 3
-  );
-
   if (lesson.text.length < 500) {
-    throw new Error("Dars matni yetarlicha batafsil tayyorlanmadi.");
+    throw new Error("Dars matni yetarlicha batafsil emas.");
   }
 
   if (lesson.tests.length !== 15) {
-    throw new Error("15 ta test to‘liq tayyorlanmadi.");
+    throw new Error("15 ta test to'liq tayyorlanmadi.");
   }
 
   return lesson;
 }
 
 async function getLesson7(title, grade, redis) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY;
 
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY Vercel sozlamalarida topilmadi.");
+    throw new Error("OPENAI_API_KEY Vercel sozlamalarida topilmadi.");
   }
 
   const safeGrade = String(grade || "7-sinf");
   const cacheKey = `arabboy_lesson:${safeGrade}:${title}`;
 
-  // Oldin tayyorlangan darsni Redis'dan olish
+  // Redis'dan oldin tayyorlangan darsni olish
   if (redis) {
     try {
       const saved = await redis.get(cacheKey);
+
       if (saved) {
-        return typeof saved === "string" ? JSON.parse(saved) : saved;
+        return typeof saved === "string"
+          ? JSON.parse(saved)
+          : saved;
       }
     } catch (error) {
-      console.error("Redis o‘qish xatosi:", error.message);
+      console.error("Redis o'qish xatosi:", error.message);
     }
   }
 
-  const model = await getGeminiModel(apiKey);
-
   const prompt = `
-Sen ARABBOY AI tarix ta'lim platformasining professional tarix o‘qituvchisisan.
+Sen ARABBOY AI tarix ta'lim platformasining professional tarix o'qituvchisisan.
 
 Sinf: ${safeGrade}
-Fan: O‘zbekiston tarixi
+Fan: O'zbekiston tarixi
 Mavzu: ${title}
 
-O‘quvchi uchun ushbu mavzuda sifatli, batafsil va tushunarli dars tayyorla.
+O'quvchi uchun sifatli, batafsil va tushunarli dars tayyorla.
 
 TALABLAR:
-1. Faqat O‘zbekiston tarixi va mavzuga bevosita aloqador tarixiy jarayonlarni yorit.
-2. Darsni o‘zbek tilida, lotin yozuvida yoz.
-3. Sinf darajasiga mos, lekin mazmunan boy va ilmiy asoslangan bo‘lsin.
-4. Darsda tarixiy sharoit, sabablar, voqealar rivoji, natijalar va tarixiy ahamiyat yoritilsin.
-5. Muhim shaxslar, davlatlar, sulolalar va tarixiy atamalar izohlansin.
-6. Muhim sanalarni aniq yoz. Ishonchli aniqlik bo‘lmasa, sana to‘qib chiqarma.
-7. Dars kamida 700 so‘z bo‘lsin.
-8. Oxirida 15 ta test tuz. Har bir testda 4 ta javob varianti bo‘lsin.
-9. To‘g‘ri javobning indeksini c maydonida 0 dan 3 gacha ko‘rsat.
-10. Savollar aynan shu mavzuga tegishli bo‘lsin, takrorlanmasin.
-11. Javobni faqat quyidagi JSON shaklida qaytar. Markdown va izoh qo‘shma.
+1. O'zbekiston tarixini yorit.
+2. O'zbek tilida, lotin yozuvida yoz.
+3. Sinf darajasiga mos, mazmunan boy va ilmiy asoslangan bo'lsin.
+4. Tarixiy sharoit, sabablar, voqealar rivoji, natijalar va ahamiyatni tushuntir.
+5. Tarixiy shaxslar, davlatlar, sulolalar va atamalarni izohla.
+6. Muhim sanalarni aniq yoz, sana to'qib chiqarma.
+7. Dars matni kamida 700 so'z bo'lsin.
+8. Aynan shu mavzu bo'yicha 15 ta test tuz.
+9. Har bir testda 4 ta javob varianti bo'lsin.
+10. c maydonida to'g'ri javob indeksini 0 dan 3 gacha ko'rsat.
+11. Savollar takrorlanmasin.
+12. Javobni faqat JSON shaklida qaytar.
 
-JSON shakli:
+JSON tuzilishi:
 {
   "title": "Mavzu nomi",
   "text": "Batafsil dars matni",
-  "dates": [
-    "Sana — tarixiy voqea"
-  ],
-  "people": [
-    "Shaxs — uning tarixdagi o‘rni"
-  ],
+  "dates": ["Sana — tarixiy voqea"],
+  "people": ["Shaxs — tarixdagi o'rni"],
   "tests": [
     {
       "q": "Savol",
@@ -151,41 +127,66 @@ JSON shakli:
 `;
 
   const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+    "https://api.openai.com/v1/chat/completions",
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`
+      },
       body: JSON.stringify({
-        contents: [{
-          parts: [{ text: prompt }]
-        }],
-        generationConfig: {
-          temperature: 0.25,
-          responseMimeType: "application/json"
-        }
+        model: OPENAI_MODEL,
+        messages: [
+          {
+            role: "system",
+            content: "Sen professional O'zbekiston tarixi o'qituvchisisan. Faqat to'g'ri JSON qaytar."
+          },
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        response_format: {
+          type: "json_object"
+        },
+        temperature: 0.3,
+        max_tokens: 7000
       })
     }
   );
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error("Gemini xatosi:", errorText);
-    throw new Error("Darsni yaratishda Gemini API xatolik berdi.");
+    console.error("OpenAI API xatosi:", response.status, errorText);
+
+    let message = "OpenAI API xatolik berdi.";
+
+    try {
+      const errorData = JSON.parse(errorText);
+      message = errorData.error?.message || message;
+    } catch (_) {}
+
+    throw new Error(message);
   }
 
   const result = await response.json();
-  const generatedText =
-    result.candidates?.[0]?.content?.parts
-      ?.map(part => part.text || "")
-      .join("");
 
-  if (!generatedText) {
-    throw new Error("Gemini dars matnini qaytarmadi.");
+  const choice = result.choices?.[0];
+
+  if (!choice || !choice.message?.content) {
+    throw new Error("OpenAI dars matnini qaytarmadi.");
   }
 
-  const lesson = validateLesson(cleanJson(generatedText), title);
+  if (choice.finish_reason === "length") {
+    throw new Error("Dars javobi uzunligi chekloviga yetdi. Qayta urinib ko'ring.");
+  }
 
-  // Tayyor darsni saqlash
+  const lesson = validateLesson(
+    cleanJson(choice.message.content),
+    title
+  );
+
+  // Tayyor darsni Redis'ga saqlash
   if (redis) {
     try {
       await redis.set(cacheKey, JSON.stringify(lesson));
@@ -214,6 +215,7 @@ function formatLesson7(lesson) {
   }
 
   text += `📝 Dars yakunlandi. Testlar soni: ${lesson.tests.length} ta.`;
+
   return text;
 }
 
@@ -221,3 +223,4 @@ module.exports = {
   getLesson7,
   formatLesson7
 };
+
