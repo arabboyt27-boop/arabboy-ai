@@ -1,255 +1,334 @@
 
-const TOKEN = process.env.BOT_TOKEN;
-const GEMINI_KEY = process.env.GEMINI_API_KEY;
-const { handleGame } = require('./games');
 const { Redis } = require('@upstash/redis');
+const { handleGame } = require('./games');
 
 const redis = new Redis({
-  url: process.env.KV_REST_API_URL,
-  token: process.env.KV_REST_API_TOKEN
+  url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
 });
 
-module.exports = async (req, res) => {
+const TOKEN = process.env.BOT_TOKEN;
+const ATLAS_URL = process.env.ATLAS_URL || 'https://arabboy-ai.vercel.app/atlas.html';
+const API = `https://api.telegram.org/bot${TOKEN}`;
+
+const MAIN_MENU = [
+  ['📚 O‘zbekiston tarixi', '🗺 Tarixiy atlas'],
+  ['🎮 O‘yinlar', '📅 Muhim sanalar'],
+  ['👤 Tarixiy shaxslar', 'ℹ️ Yordam']
+];
+
+const GRADES = [
+  ['7-sinf', '8-sinf'],
+  ['9-sinf', '10-sinf'],
+  ['⬅️ Bosh menyu']
+];
+
+const TOPICS = {
+  '7-sinf': [
+    'Ajdodlarimizning ma’naviy qadriyatlari',
+    'IV–VII asrlarda Xorazm',
+    'Xioniylar va kidariylar',
+    'Eftaliylar davlati',
+    'Turk xoqonligi',
+    'G‘arbiy Turk xoqonligi',
+    'Mahalliy hokimliklar',
+    'Turon xalqlarining harbiy san’ati',
+    'Turon xalqlarining madaniy hayoti',
+    'Arab xalifaligi va Movarounnahr',
+    'Qarluqlar va o‘g‘uzlar',
+    'Somoniylar davlati',
+    'Somoniylar davrida iqtisodiy hayot',
+    'G‘aznaviylar davlati',
+    'Qoraxoniylar davlati',
+    'Saljuqiylar davlati',
+    'Xorazmshohlar davlati',
+    'O‘zbek xalqining shakllanishi',
+    'Islom dinining yoyilishi',
+    'IX–XII asrlarda ilm-fan',
+    'Muhammad al-Xorazmiy',
+    'Ahmad Farg‘oniy',
+    'Abu Nasr Forobiy',
+    'Abu Rayhon Beruniy',
+    'Abu Ali ibn Sino'
+  ],
+  '8-sinf': [
+    'XIII asr boshlarida Xorazm',
+    'Xorazm va Mo‘g‘ullar munosabati',
+    'Muhammad Xorazmshoh va mamlakat mudofaasi',
+    'Jaloliddin Manguberdi',
+    'Jaloliddin Manguberdi davlatni tiklash yo‘lida',
+    'Chig‘atoy ulusining tashkil topishi',
+    'Chig‘atoy ulusida ijtimoiy-iqtisodiy hayot',
+    'XIII–XIV asrlarda ilm-fan',
+    'XIV asr o‘rtalarida Turon',
+    'Amir Temur — Movarounnahr hukmdori',
+    'Amir Temur markazlashgan davlat tuzishi',
+    'Amir Temur davlat chegaralari',
+    'Amir Temurning tashqi siyosati',
+    'Amir Temur qo‘shini',
+    'Amir Temur davlat boshqaruvi',
+    'Amir Temurning jahon tarixidagi o‘rni',
+    'Temuriylar davrida bunyodkorlik',
+    'Temuriylar davrida Movarounnahr va Xuroson',
+    'Mirzo Ulug‘bek',
+    'Sulton Husayn Boyqaro',
+    'Temuriylar davrida iqtisodiy munosabatlar',
+    'Ikkinchi Renessans asoschilari',
+    'Temuriylar me’morchiligi',
+    'Xattotlik va miniatyura',
+    'Temuriylar hunarmandchiligi',
+    'Alisher Navoiy'
+  ],
+  '9-sinf': [
+    'Qipchoq dashti va Movarounnahr',
+    'Shayboniylar hukmronligining o‘rnatilishi',
+    'Shayboniylar davlat boshqaruvi',
+    'Shayboniylar davrida ijtimoiy-iqtisodiy hayot',
+    'Shayboniylar davrida savdo',
+    'Shayboniylar davrida madaniyat',
+    'Shayboniylar me’morchiligi',
+    'Shayboniylarning tashqi siyosati',
+    'Ashtarxoniylar hukmronligi',
+    'Ashtarxoniylar boshqaruvi va tashqi siyosati',
+    'Ashtarxoniylar davrida iqtisodiy hayot',
+    'Ashtarxoniylar davrida ta’lim va me’morchilik',
+    'Mang‘itlar boshqaruvi',
+    'Mang‘itlar davrida iqtisodiy hayot',
+    'Mang‘itlar davrida madaniyat',
+    'Xiva xonligining tashkil topishi',
+    'Xiva xonligining tashqi siyosati',
+    'Qo‘ng‘irotlar davrida Xiva',
+    'Xiva me’morchiligi',
+    'Qoraqalpoqlar tarixi',
+    'Qoraqalpoqlarning qo‘shni xalqlar bilan aloqalari',
+    'Qoraqalpoqlarning turmush tarzi',
+    'Qoraqalpoqlarning madaniyati',
+    'Qoraqalpoqlarning milliy kiyimlari',
+    'Qo‘qon xonligida Minglar sulolasi',
+    'Qo‘qon xonligida davlat boshqaruvi',
+    'Qo‘qon xonligida iqtisodiy hayot',
+    'Qo‘qon xonligida kiyinish madaniyati',
+    'Qo‘qon xonligida savdo va soliq',
+    'Qo‘qon xonligida ta’lim va madaniyat',
+    'Qo‘qon adabiy muhiti',
+    'Qo‘qon xonligining tashqi siyosati',
+    'O‘zbek davlatlarining harbiy salohiyati',
+    'Uch xonlikka bo‘linish va uning oqibatlari',
+    'O‘zbek davlatlari tarixiga oid manbalar'
+  ],
+  '10-sinf': [
+    'Rossiya imperiyasining O‘rta Osiyoni bosib olishi',
+    'Turkiston general-gubernatorligi',
+    'Buxoro va Xivaning Rossiya protektoratiga aylanishi',
+    'Turkistonda mustamlaka boshqaruvi',
+    'Milliy ozodlik harakatlari',
+    'Birinchi jahon urushi va Turkiston',
+    '1916-yilgi qo‘zg‘olon',
+    'Buxoro amirligi XIX asr oxiri – XX asr boshida',
+    'Xiva xonligi XIX asr oxiri – XX asr boshida',
+    'Qoraqalpoq madaniyati',
+    'Jadidchilik harakati',
+    'Jadid namoyandalari',
+    'Turkistonda ilm-fan va madaniyat',
+    '1917-yilgi siyosiy voqealar',
+    'Yosh buxoroliklar harakati',
+    'Xiva xonligining tugatilishi',
+    'Turkiston muxtoriyati',
+    'Sovet hokimiyatining o‘rnatilishi',
+    'Qurolli qarshilik harakati',
+    'O‘rta Osiyoda milliy-hududiy chegaralanish',
+    'O‘zbekiston SSR tashkil topishi',
+    'Sovet islohotlari va sanoatlashtirish',
+    'Sovet madaniy siyosati',
+    'Qatag‘on siyosati',
+    'O‘zbekiston Ikkinchi jahon urushi yillarida',
+    'O‘zbekistonlik jangchilarning jasorati',
+    'General Sobir Rahimov',
+    'Urush yillarida ilm-fan va madaniyat',
+    'Urushdan keyingi iqtisodiyot',
+    'O‘zbekiston 1980–1990-yillarda',
+    'Sharof Rashidov',
+    'Mustaqillik sari intilishning kuchayishi'
+  ]
+};
+
+const INFO = {
+  'Amir Temur': 'Amir Temur 1336-yil 9-aprelda Kesh vohasida tug‘ilgan. 1370-yilda Movarounnahr hukmdoriga aylangan. Samarqandni davlat poytaxtiga aylantirgan.',
+  'Jaloliddin Manguberdi': 'Jaloliddin Manguberdi Xorazmshohlar davlatining hukmdori bo‘lgan. U mo‘g‘ullar istilosiga qarshi mardonavor kurashgan. 1231-yilda vafot etgan.',
+  'Mirzo Ulug‘bek': 'Mirzo Ulug‘bek 1394–1449-yillarda yashagan temuriy hukmdor va astronom. Samarqandda rasadxona qurdirgan va “Ziji Ko‘ragoniy” asarini yaratgan.',
+  'Alisher Navoiy': 'Alisher Navoiy 1441-yilda Hirotda tug‘ilgan. Buyuk shoir va davlat arbobi. “Xamsa” asari bilan mashhur.',
+  'Zahiriddin Muhammad Bobur': 'Zahiriddin Muhammad Bobur 1483-yilda Andijonda tug‘ilgan. Boburiylar davlatiga asos solgan va “Boburnoma” asarini yozgan.',
+  'Abu Rayhon Beruniy': 'Abu Rayhon Beruniy 973-yilda Xorazmda tug‘ilgan. Astronomiya, matematika, geografiya va tarix fanlariga katta hissa qo‘shgan.',
+  'Ibn Sino': 'Abu Ali ibn Sino 980-yilda Afshonada tug‘ilgan. Buyuk tabib va faylasuf. “Tib qonunlari” asari bilan mashhur.',
+  'Muhammad al-Xorazmiy': 'Muhammad al-Xorazmiy IX asrda yashagan buyuk matematik. Algebra fanining rivojiga ulkan hissa qo‘shgan.'
+};
+
+const DATES = [
+  '1370-yil — Amir Temur Movarounnahr hukmdori bo‘ldi.',
+  '1394-yil — Mirzo Ulug‘bek tug‘ildi.',
+  '1441-yil — Alisher Navoiy tug‘ildi.',
+  '1483-yil — Zahiriddin Muhammad Bobur tug‘ildi.',
+  '1865-yil — Toshkent Rossiya imperiyasi tomonidan egallandi.',
+  '1916-yil — Turkistonda xalq qo‘zg‘olonlari.',
+  '1989-yil 21-oktabr — O‘zbek tiliga davlat tili maqomi berildi.',
+  '1990-yil 20-iyun — Mustaqillik deklaratsiyasi qabul qilindi.',
+  '1991-yil 31-avgust — O‘zbekiston mustaqilligi e’lon qilindi.',
+  '1991-yil 1-sentabr — O‘zbekiston Mustaqillik kuni.'
+];
+
+async function telegram(method, data) {
+  const response = await fetch(`${API}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  return response.json();
+}
+
+async function send(chatId, text, keyboard = MAIN_MENU) {
+  return telegram('sendMessage', {
+    chat_id: chatId,
+    text,
+    reply_markup: {
+      keyboard,
+      resize_keyboard: true,
+      is_persistent: true
+    },
+    disable_web_page_preview: true
+  });
+}
+
+async function onMessage(msg) {
+  if (!msg || !msg.chat || !msg.text) return;
+
+  const chatId = msg.chat.id;
+  const text = msg.text.trim();
+
+  if (text === '/start' || text === '⬅️ Bosh menyu') {
+    await redis.del(`game:${chatId}`);
+    return send(
+      chatId,
+      '🚀 ARABBOY AI tarix botiga xush kelibsiz!\n\nO‘zbekiston tarixini o‘rganing, xaritani ko‘ring va bilimingizni sinang.',
+      MAIN_MENU
+    );
+  }
+
+  const game = await handleGame(chatId, text, redis);
+  if (game) return send(chatId, game.answer, game.keyboard);
+
+  if (text === '📚 O‘zbekiston tarixi') {
+    return send(chatId, 'Sinfni tanlang:', GRADES);
+  }
+
+  if (TOPICS[text]) {
+    const rows = [];
+    const list = TOPICS[text];
+    for (let i = 0; i < list.length; i += 2) {
+      rows.push(list.slice(i, i + 2));
+    }
+    rows.push(['📚 Sinflar ro‘yxati', '⬅️ Bosh menyu']);
+    return send(chatId, `📚 ${text} — O‘zbekiston tarixi\n\nMavzuni tanlang:`, rows);
+  }
+
+  if (text === '📚 Sinflar ro‘yxati') {
+    return send(chatId, 'Sinfni tanlang:', GRADES);
+  }
+
+  if (text === '🗺 Tarixiy atlas') {
+    return telegram('sendMessage', {
+      chat_id: chatId,
+      text: '🗺 Interaktiv tarixiy atlasni ochish:',
+      reply_markup: {
+        inline_keyboard: [[
+          { text: 'Atlasni ochish', url: ATLAS_URL }
+        ]]
+      }
+    });
+  }
+
+  if (text === '🎮 O‘yinlar') {
+    return send(chatId, '🎮 O‘yin turini tanlang:', [
+      ['📝 Test', '🧠 Zakovat'],
+      ['🔗 Moslashtirish', '🔍 Kimligini top'],
+      ['🗺 Xarita', '⚡ Tezkor savol'],
+      ['🧩 Mantiqiy boshqotirma'],
+      ['⬅️ Bosh menyu']
+    ]);
+  }
+
+  if (text === '📅 Muhim sanalar') {
+    return send(
+      chatId,
+      '📅 MUHIM TARIXIY SANALAR\n\n' + DATES.map(x => '• ' + x).join('\n'),
+      MAIN_MENU
+    );
+  }
+
+  if (text === '👤 Tarixiy shaxslar') {
+    return send(chatId, 'Tarixiy shaxsni tanlang:', [
+      ['Amir Temur', 'Jaloliddin Manguberdi'],
+      ['Mirzo Ulug‘bek', 'Alisher Navoiy'],
+      ['Zahiriddin Muhammad Bobur', 'Abu Rayhon Beruniy'],
+      ['Ibn Sino', 'Muhammad al-Xorazmiy'],
+      ['⬅️ Bosh menyu']
+    ]);
+  }
+
+  if (INFO[text]) {
+    return send(chatId, `👤 ${text}\n\n${INFO[text]}`, [
+      ['👤 Tarixiy shaxslar', '⬅️ Bosh menyu']
+    ]);
+  }
+
+  const allTopics = Object.values(TOPICS).flat();
+  if (allTopics.includes(text)) {
+    return send(
+      chatId,
+      `📖 ${text}\n\nBu mavzu ARABBOY AI tarix atlasining darslar bo‘limiga kiritilgan.\n\nMavzuning batafsil izohi, muhim sanalari, tarixiy shaxslari va test savollari keyingi kontent yangilanishlarida to‘ldiriladi.`,
+      [['📚 Sinflar ro‘yxati', '⬅️ Bosh menyu']]
+    );
+  }
+
+  if (text === 'ℹ️ Yordam') {
+    return send(
+      chatId,
+      'ℹ️ ARABBOY AI\n\n📚 7–10-sinf O‘zbekiston tarixi\n🗺 Tarixiy atlas\n🎮 Bilim o‘yinlari\n📅 Muhim sanalar\n👤 Tarixiy shaxslar',
+      MAIN_MENU
+    );
+  }
+
+  return send(chatId, 'Iltimos, menyudagi tugmalardan foydalaning.', MAIN_MENU);
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'GET') {
+    return res.status(200).send('ARABBOY AI webhook ishlayapti.');
+  }
+
   if (req.method !== 'POST') {
-    return res.status(200).send('ARABBOY AI ishlayapti!');
+    return res.status(405).send('Method Not Allowed');
+  }
+
+  if (!TOKEN) {
+    return res.status(500).send('BOT_TOKEN sozlanmagan.');
+  }
+
+  if (
+    !process.env.UPSTASH_REDIS_REST_URL &&
+    !process.env.KV_REST_API_URL
+  ) {
+    return res.status(500).send('Redis URL sozlanmagan.');
   }
 
   try {
-    const message = req.body?.message;
-
-    if (!message || !message.chat) {
-      return res.status(200).send('OK');
+    if (req.body && req.body.message) {
+      await onMessage(req.body.message);
     }
-
-    const chatId = message.chat.id;
-    const userText = message.text || '';
-
-    if (userText === '/start' || userText === '⬅️ Bosh menyu') {
-      await redis.del(`language:${chatId}`);
-    }
-
-    const selectedLanguage = await redis.get(`language:${chatId}`);
-
-    let answer = '';
-    let keyboard;
-
-    const languages = {
-      '🇺🇿 O‘zbekcha': 'o‘zbek tiliga',
-      '🇷🇺 Ruscha': 'rus tiliga',
-      '🇬🇧 Inglizcha': 'ingliz tiliga',
-      '🇰🇷 Koreyscha': 'koreys tiliga',
-      '🇹🇷 Turkcha': 'turk tiliga',
-      '🇸🇦 Arabcha': 'arab tiliga'
-    };
-
-    if (languages[userText]) {
-      await redis.set(`language:${chatId}`, languages[userText]);
-      answer = `✅ Tarjima tili: ${languages[userText]}
-
-Endi tarjima qilinadigan matnni yuboring.`;
-
-      keyboard = {
-        keyboard: [
-          ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
-          ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
-          ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
-          ['⬅️ Bosh menyu']
-        ],
-        resize_keyboard: true
-      };
-
-    } else if (userText === '⬅️ Bosh menyu') {
-      answer = '🏠 Bosh menyuga qaytdingiz!';
-      keyboard = {
-        keyboard: [
-          ['📚 Tarix va ta’lim'],
-          ['🌐 Tarjimon', '🧮 Matematika'],
-          ['💻 Dasturlash'],
-          ['✍️ Referat va taqdimot'],
-          ['🎮 O‘yinlar']
-        ],
-        resize_keyboard: true
-      };
-
-    } else if (userText === '/start') {
-      answer = `🚀 ARABBOY AI ga xush kelibsiz!
-
-Quyidagi xizmatlardan birini tanlang:
-
-📚 Tarix va ta'lim
-🌐 Tarjimon
-🧮 Matematika
-💻 Dasturlash
-✍️ Referat va taqdimot
-🎮 O‘yinlar
-
-Istalgan savolingizni yozing!`;
-
-      keyboard = {
-        keyboard: [
-          ['📚 Tarix va ta’lim'],
-          ['🌐 Tarjimon', '🧮 Matematika'],
-          ['💻 Dasturlash'],
-          ['✍️ Referat va taqdimot'],
-          ['🎮 O‘yinlar']
-        ],
-        resize_keyboard: true
-      };
-
-    } else if (userText === '🌐 Tarjimon') {
-      answer = '🌐 TARJIMON\n\nTarjima qilinadigan tilni tanlang:';
-      keyboard = {
-        keyboard: [
-          ['🇺🇿 O‘zbekcha', '🇷🇺 Ruscha'],
-          ['🇬🇧 Inglizcha', '🇰🇷 Koreyscha'],
-          ['🇹🇷 Turkcha', '🇸🇦 Arabcha'],
-          ['⬅️ Bosh menyu']
-        ],
-        resize_keyboard: true
-      };
-
-    } else if (userText === '🎮 O‘yinlar') {
-      answer = `🎮 ARABBOY AI O‘YINLAR MARKAZI
-
-Qaysi turdagi o‘yinni o‘ynaymiz?
-
-📝 Test
-🧠 Zakovat
-🔗 Moslashtirish
-🔍 Kimligini top
-🗺 Xarita
-⚡ Tezkor savol
-🧩 Mantiqiy boshqotirma
-
-Avval o‘yin turini tanlang!`;
-
-      keyboard = {
-        keyboard: [
-          ['📝 Test', '🧠 Zakovat'],
-          ['🔗 Moslashtirish', '🔍 Kimligini top'],
-          ['🗺 Xarita', '⚡ Tezkor savol'],
-          ['🧩 Mantiqiy boshqotirma'],
-          ['⬅️ Bosh menyu']
-        ],
-        resize_keyboard: true
-      };
-
-    } else if (
-    [
-  '📝 Test',
-  '🧠 Zakovat',
-  '🔗 Moslashtirish',
-  '🔍 Kimligini top',
-  '🗺 Xarita',
-  '⚡ Tezkor savol',
-  '🧩 Mantiqiy boshqotirma'
-].includes(userText) ||
-      await redis.get(`game:${chatId}`)
-    ) {
-      const game = await handleGame(chatId, userText, redis);
-
-      if (game) {
-        answer = game.answer;
-        keyboard = {
-          keyboard: game.keyboard,
-          resize_keyboard: true
-        };
-      } else {
-        answer = 'Javob variantlaridan birini tanlang.';
-      }
-
-    } else if (
-      userText === '📚 Tarix va ta’lim' ||
-      userText === 'Tarix va ta’lim'
-    ) {
-      answer = `📚 TARIX VA TA'LIM
-
-Men sizga quyidagilarda yordam beraman:
-
-1. Tarixiy mavzular
-2. Referat va mustaqil ish
-3. Test savollari
-4. Darslarni tushuntirish
-5. Taqdimot materiallari
-
-Qaysi mavzu kerak? Yozib yuboring.`;
-
-    } else if (!userText) {
-      answer = 'Hozircha menga matnli xabar yuboring 😊';
-
-    } else if (!GEMINI_KEY) {
-      answer = 'AI kaliti topilmadi. Administrator sozlamalarni tekshirsin.';
-
-    } else {
-      await fetch(`https://api.telegram.org/bot${TOKEN}/sendChatAction`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          action: 'typing'
-        })
-      });
-
-      const response = await fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': GEMINI_KEY
-          },
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{
-                text: selectedLanguage
-                  ? `Sen professional tarjimonsan. Foydalanuvchi yuborgan matnni ${selectedLanguage} ga tarjima qil. Faqat tarjimani chiqar, ortiqcha izoh yozma.`
-                  : 'Sen ARABBOY AI nomli foydali, bilimdon va xushmuomala yordamchisan. Foydalanuvchiga o‘zbek tilida javob ber. Boshqa tilda so‘ralsa, o‘sha tilda javob ber.'
-              }]
-            },
-            contents: [{
-              parts: [{ text: userText }]
-            }],
-            generationConfig: {
-              thinkingConfig: {
-                thinkingLevel: "LOW"
-              }
-            }
-          })
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        console.error('Gemini xatosi:', data);
-        answer = `Gemini xatosi (${response.status}): ${data.error?.message || 'Noma’lum xato'}`;
-      } else {
-        answer =
-          data.candidates?.[0]?.content?.parts
-            ?.map(part => part.text || '')
-            .join('')
-            .trim() || 'Javob tayyorlashda xatolik yuz berdi.';
-      }
-    }
-
-    const chunks = answer.match(/[\s\S]{1,4000}/g) || ['Javob yo‘q'];
-
-    for (const chunk of chunks) {
-      await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: chunk,
-          reply_markup: keyboard
-        })
-      });
-    }
-
-    return res.status(200).send('OK');
-
+    return res.status(200).json({ ok: true });
   } catch (error) {
-    console.error('Server xatosi:', error);
-    return res.status(200).send('OK');
+    console.error('Webhook xatosi:', error);
+    return res.status(200).json({ ok: true });
   }
 };
+
+
