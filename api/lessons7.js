@@ -2,10 +2,7 @@
 
 
 const GROQ_MODEL = "openai/gpt-oss-120b";
-const CACHE_VERSION = "v3";
-
-const sleep = ms =>
-  new Promise(resolve => setTimeout(resolve, ms));
+const CACHE_VERSION = "v4";
 
 function cleanJson(content) {
   let value = String(content || "").trim();
@@ -23,7 +20,7 @@ function cleanJson(content) {
     const last = value.lastIndexOf("}");
 
     if (first < 0 || last <= first) {
-      throw new Error("Groq javobidan JSON olinmadi.");
+      throw new Error("AI javobidan JSON olinmadi.");
     }
 
     return JSON.parse(value.slice(first, last + 1));
@@ -80,8 +77,12 @@ function validateLesson(data, title) {
   const lesson = {
     title: String(data.title || title),
     text: String(data.text || "").trim(),
-    dates: Array.isArray(data.dates) ? data.dates.map(String) : [],
-    people: Array.isArray(data.people) ? data.people.map(String) : [],
+    dates: Array.isArray(data.dates)
+      ? data.dates.map(String)
+      : [],
+    people: Array.isArray(data.people)
+      ? data.people.map(String)
+      : [],
     tests: normalizeTests(data.tests)
   };
 
@@ -89,97 +90,73 @@ function validateLesson(data, title) {
     throw new Error("Dars matni juda qisqa.");
   }
 
+  if (lesson.tests.length !== 15) {
+    throw new Error(
+      `15 ta test o‘rniga ${lesson.tests.length} ta yaroqli test olindi.`
+    );
+  }
+
   return lesson;
 }
 
-// GROQ SO‘ROVI: 429 LIMITNI HISOBGA OLADI
-async function groqRequest(apiKey, messages, maxTokens = 5000) {
-  let lastError;
+async function groqRequest(apiKey, messages) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 55000);
 
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      const response = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${apiKey}`
-          },
-          body: JSON.stringify({
-            model: GROQ_MODEL,
-            messages,
-            response_format: { type: "json_object" },
-            temperature: 0.2,
-            max_tokens: maxTokens
-          })
-        }
+  try {
+    const response = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: GROQ_MODEL,
+          messages,
+          response_format: { type: "json_object" },
+          temperature: 0.2,
+          max_tokens: 6500
+        }),
+        signal: controller.signal
+      }
+    );
+
+    const responseText = await response.text();
+
+    if (!response.ok) {
+      throw new Error(
+        `Groq API ${response.status}: ${responseText.slice(0, 500)}`
       );
-
-      if (!response.ok) {
-        const errorText = await response.text();
-
-        const error = new Error(
-          `Groq API ${response.status}: ${errorText.slice(0, 450)}`
-        );
-
-        error.status = response.status;
-        throw error;
-      }
-
-      const result = await response.json();
-      const choice = result.choices?.[0];
-
-      if (!choice?.message?.content) {
-        throw new Error("Groq bo‘sh javob qaytardi.");
-      }
-
-      if (choice.finish_reason === "length") {
-        throw new Error("Groq javobi uzunlik chegarasida uzildi.");
-      }
-
-      return cleanJson(choice.message.content);
-
-    } catch (error) {
-      lastError = error;
-
-      console.error(
-        `Groq so‘rovi ${attempt}/4:`,
-        error.message
-      );
-
-      // Faqat 429 bo‘lsa, ko‘rsatilgan vaqtni kutamiz.
-      if (error.status === 429) {
-        const match = error.message.match(
-          /try again in ([0-9.]+)s/i
-        );
-
-        const waitSeconds = match
-          ? Number(match[1])
-          : 8;
-
-        const waitMs = Math.max(
-          5000,
-          Math.ceil(waitSeconds * 1000) + 2000
-        );
-
-        if (attempt < 4) {
-          console.log(`Groq limiti: ${Math.ceil(waitMs / 1000)} soniya kutilyapti.`);
-          await sleep(waitMs);
-          continue;
-        }
-      }
-
-      if (attempt >= 4 || error.status !== 429) {
-        throw error;
-      }
     }
-  }
 
-  throw lastError || new Error("Groq so‘rovi bajarilmadi.");
+    const result = JSON.parse(responseText);
+    const choice = result.choices?.[0];
+
+    if (!choice?.message?.content) {
+      throw new Error("Groq bo‘sh javob qaytardi.");
+    }
+
+    if (choice.finish_reason === "length") {
+      throw new Error("AI javobi uzunlik chegarasida uzildi.");
+    }
+
+    return cleanJson(choice.message.content);
+
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("AI javob berishi uchun ajratilgan vaqt tugadi.");
+    }
+
+    throw error;
+
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
-// DARS YARATISH
+// DARS VA 15 TA TESTNI BIR SO‘ROVDA YARATISH
 async function generateLesson(apiKey, title, grade) {
   const prompt = `
 Sen ARABBOY AI tarix platformasining professional tarix o‘qituvchisisan.
@@ -189,97 +166,54 @@ Fan: O‘zbekiston tarixi
 Mavzu: ${title}
 
 O‘zbek tilida, lotin yozuvida, kamida 700 so‘zli
-batafsil va ilmiy asoslangan dars yoz.
+batafsil, tushunarli va tarixiy jihatdan asoslangan dars yoz.
 
-Dars quyidagilarni qamrab olsin:
-1. Tarixiy sharoit.
-2. Voqealarning sabablari.
-3. Asosiy tarixiy voqealar.
-4. Davlatlar va siyosiy jarayonlar.
-5. Tarixiy shaxslar.
-6. Iqtisodiy va madaniy hayot.
-7. Natijalar va tarixiy ahamiyat.
+DARS TALABLARI:
+1. Tarixiy sharoitni tushuntir.
+2. Voqealarning sabablarini yorit.
+3. Asosiy tarixiy voqealarni ketma-ket bayon qil.
+4. Davlatlar va siyosiy jarayonlarni tushuntir.
+5. Hukmdorlar va tarixiy shaxslarni yorit.
+6. Hududiy o‘zgarishlar va davlat chegaralarini tushuntir.
+7. Iqtisodiy va madaniy hayotni yorit.
+8. Natijalar va tarixiy ahamiyatini tushuntir.
 
-Sanalarni to‘qib chiqarma.
-Mavzuga aloqasiz ma’lumotlarni qo‘shma.
-Test yaratma.
+Davlat chegaralari, hududiy kengayish va qisqarish haqida
+faqat mavzuga tegishli, ishonchli tarixiy ma’lumotlarni yoz.
+Qaysi hukmdor davrida qanday o‘zgarish bo‘lganini ko‘rsat.
 
-Faqat JSON qaytar:
+Sanalarni, shaxslarni va voqealarni to‘qib chiqarma.
+Noaniq ma’lumotni aniq fakt sifatida yozma.
+Mavzuga aloqasiz ma’lumot qo‘shma.
+
+TEST TALABLARI:
+Dars asosida AYNAN 15 TA test tuz.
+Har bir savolda aynan 4 ta javob bo‘lsin.
+c — to‘g‘ri javob indeksi: 0, 1, 2 yoki 3.
+
+Testlar quyidagi yo‘nalishlarni qamrab olsin:
+- Tarixiy voqealar va ularning sabablari.
+- Hukmdorlar, tarixiy shaxslar va davlatlar.
+- Davlat chegaralari va hududiy o‘zgarishlar.
+- Muhim sanalar.
+- Iqtisodiy va madaniy hayot.
+- Tarixiy natijalar va ahamiyat.
+
+Savollar bir-birini takrorlamasin.
+To‘g‘ri javoblar turli indekslarda bo‘lsin.
+Barcha savollar darsdagi ma’lumotlarga asoslangan bo‘lsin.
+
+FAQAT quyidagi tuzilishda JSON qaytar:
 
 {
   "title": "${title}",
-  "text": "Dars matni",
-  "dates": ["Sana — voqea"],
-  "people": ["Shaxs — tarixdagi o‘rni"]
-}
-`;
-
-  const data = await groqRequest(
-    apiKey,
-    [
-      {
-        role: "system",
-        content: "Sen professional tarix o‘qituvchisisan. Faqat JSON qaytar."
-      },
-      {
-        role: "user",
-        content: prompt
-      }
-    ],
-    5500
-  );
-
-  return validateLesson(data, title);
-}
-
-// TESTLARNING BIR QISMINI YARATISH
-async function generateTestBatch(
-  apiKey,
-  title,
-  grade,
-  lessonText,
-  batchNumber,
-  previousQuestions
-) {
-  const sections = [
-    "Tarixiy voqealar, sabablar va sharoitlar",
-    "Tarixiy shaxslar, davlatlar va siyosiy jarayonlar",
-    "Natijalar, sanalar, madaniyat va tarixiy ahamiyat"
-  ];
-
-  const previous = previousQuestions.length
-    ? previousQuestions.map(q => "- " + q).join("\n")
-    : "Hozircha savollar yo‘q.";
-
-  const prompt = `
-Sen ARABBOY AI tarixiy test tuzuvchisisan.
-
-Sinf: ${grade}
-Mavzu: ${title}
-
-AYNAN 5 TA test yarat.
-
-Bu qismning yo‘nalishi:
-${sections[batchNumber - 1]}
-
-Talablar:
-- O‘zbek tilida, lotin yozuvida.
-- Har bir savolda 4 ta javob bo‘lsin.
-- c — to‘g‘ri javob indeksi: 0, 1, 2 yoki 3.
-- Savollar o‘zaro takrorlanmasin.
-- Oldingi savollarni takrorlama.
-- Faqat quyidagi darsdan foydalan.
-- Savollar tushunarli va mazmunli bo‘lsin.
-
-OLDINGI SAVOLLAR:
-${previous}
-
-DARS:
-${lessonText.slice(0, 6500)}
-
-Faqat JSON qaytar:
-
-{
+  "text": "Kamida 700 so‘zli batafsil dars",
+  "dates": [
+    "Sana — tarixiy voqea"
+  ],
+  "people": [
+    "Shaxs — tarixdagi o‘rni"
+  ],
   "tests": [
     {
       "q": "Savol",
@@ -295,100 +229,19 @@ Faqat JSON qaytar:
 }
 `;
 
-  let lastError;
-
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      const data = await groqRequest(
-        apiKey,
-        [
-          {
-            role: "system",
-            content: "Faqat JSON qaytar. Aynan 5 ta test yarat."
-          },
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        1800
-      );
-
-      const tests = normalizeTests(data.tests);
-
-      const existing = new Set(
-        previousQuestions.map(q =>
-          q.toLowerCase().replace(/\s+/g, " ")
-        )
-      );
-
-      const unique = tests.filter(test => {
-        const key = test.q.toLowerCase().replace(/\s+/g, " ");
-
-        if (existing.has(key)) return false;
-
-        existing.add(key);
-        return true;
-      });
-
-      if (unique.length >= 5) {
-        return unique.slice(0, 5);
-      }
-
-      lastError = new Error(
-        `Faqat ${unique.length} ta yaroqli test olindi.`
-      );
-
-    } catch (error) {
-      lastError = error;
+  const data = await groqRequest(apiKey, [
+    {
+      role: "system",
+      content:
+        "Sen professional tarix o‘qituvchisisan. Faqat to‘g‘ri JSON qaytar."
+    },
+    {
+      role: "user",
+      content: prompt
     }
+  ]);
 
-    console.error(
-      `Test ${batchNumber}-qism, urinish ${attempt}:`,
-      lastError.message
-    );
-
-    if (attempt < 3) {
-      await sleep(3000);
-    }
-  }
-
-  throw new Error(
-    `Testlarning ${batchNumber}-qismi yaratilmadi: ${lastError.message}`
-  );
-}
-
-// 15 TA TEST YARATISH
-async function generateAllTests(apiKey, title, grade, lessonText) {
-  const allTests = [];
-
-  for (let batch = 1; batch <= 3; batch++) {
-    console.log(`Testlar ${batch}/3-qism yaratilmoqda...`);
-
-    const newTests = await generateTestBatch(
-      apiKey,
-      title,
-      grade,
-      lessonText,
-      batch,
-      allTests.map(test => test.q)
-    );
-
-    allTests.push(...newTests);
-
-    console.log(`Hozir ${allTests.length}/15 ta test tayyor.`);
-    
-    // Keyingi qismdan oldin qisqa tanaffus
-    if (batch < 3) {
-      await sleep(2500);
-    }
-  }
-
-  if (allTests.length !== 15) {
-    throw new Error(`15 ta test tayyorlanmadi. Hozir: ${allTests.length}`);
-  }
-
-  return allTests;
+  return validateLesson(data, title);
 }
 
 // ASOSIY FUNKSIYA
@@ -409,7 +262,7 @@ async function getLesson7(title, grade, redis) {
   const cacheKey =
     `arabboy_lesson:${CACHE_VERSION}:${safeGrade}:${safeTitle}`;
 
-  // KESHNI TEKSHIRISH
+  // AVVAL REDIS KESHINI TEKSHIRISH
   if (redis) {
     try {
       const saved = await redis.get(cacheKey);
@@ -421,10 +274,8 @@ async function getLesson7(title, grade, redis) {
 
         const cached = validateLesson(savedData, safeTitle);
 
-        if (cached.tests.length === 15) {
-          console.log("Dars Redis keshidan olindi.");
-          return cached;
-        }
+        console.log("Dars Redis keshidan olindi.");
+        return cached;
       }
     } catch (error) {
       console.error("Keshni o‘qish xatosi:", error.message);
@@ -433,30 +284,18 @@ async function getLesson7(title, grade, redis) {
 
   console.log("Yangi dars yaratilmoqda:", safeTitle);
 
+  // DARS VA TESTLAR BIR SO‘ROVDA YARATILADI
   const lesson = await generateLesson(
     apiKey,
     safeTitle,
     safeGrade
   );
 
-  console.log("Dars tayyor. Testlar yaratilmoqda.");
-
-  lesson.tests = await generateAllTests(
-    apiKey,
-    safeTitle,
-    safeGrade,
-    lesson.text
-  );
-
-  if (lesson.tests.length !== 15) {
-    throw new Error("15 ta test to‘liq tayyorlanmadi.");
-  }
-
-  // REDISGA SAQLASH
+  // TAYYOR NATIJANI REDISGA SAQLASH
   if (redis) {
     try {
       await redis.set(cacheKey, JSON.stringify(lesson));
-      console.log("Dars va testlar Redisga saqlandi.");
+      console.log("Dars va 15 ta test Redisga saqlandi.");
     } catch (error) {
       console.error("Redis saqlash xatosi:", error.message);
     }
@@ -492,5 +331,4 @@ module.exports = {
   getLesson7,
   formatLesson7
 };
-
 
