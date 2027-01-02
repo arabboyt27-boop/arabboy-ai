@@ -3,7 +3,7 @@
 
 
 const GROQ_MODEL = "openai/gpt-oss-120b";
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 
 const sleep = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
@@ -105,8 +105,8 @@ function validateLesson(data, title) {
   return lesson;
 }
 
-// GROQ API SO‘ROVI VA 429 XATOSINI QAYTA URINISH
-async function groqRequest(apiKey, messages) {
+// GROQ API
+async function groqRequest(apiKey, messages, maxTokens = 3000) {
   const MAX_ATTEMPTS = 2;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -132,7 +132,7 @@ async function groqRequest(apiKey, messages) {
               type: "json_object"
             },
             temperature: 0.2,
-            max_tokens: 4500
+            max_tokens: maxTokens
           }),
           signal: controller.signal
         }
@@ -173,7 +173,7 @@ async function groqRequest(apiKey, messages) {
           }
 
           console.log(
-            `Groq 429: ${waitSeconds} soniya kutilyapti.`
+            `Groq limiti band. ${waitSeconds} soniya kutilyapti.`
           );
 
           await sleep(waitSeconds * 1000);
@@ -217,8 +217,8 @@ async function groqRequest(apiKey, messages) {
   throw new Error("Groq API bilan bog‘lanib bo‘lmadi.");
 }
 
-// DARS VA 15 TA TEST YARATISH
-async function generateLesson(apiKey, title, grade) {
+// 1. DARS YARATISH
+async function generateLessonText(apiKey, title, grade) {
   const prompt = `
 Sen ARABBOY AI tarix platformasining professional tarix o‘qituvchisisan.
 
@@ -232,45 +232,94 @@ batafsil, tushunarli va tarixiy jihatdan asoslangan dars yoz.
 DARS TALABLARI:
 1. Tarixiy sharoitni tushuntir.
 2. Voqealarning sabablarini yorit.
-3. Asosiy tarixiy voqealarni ketma-ket bayon qil.
+3. Asosiy voqealarni ketma-ket bayon qil.
 4. Davlatlar va siyosiy jarayonlarni tushuntir.
 5. Hukmdorlar va tarixiy shaxslarni yorit.
 6. Hududiy o‘zgarishlarni tushuntir.
 7. Iqtisodiy va madaniy hayotni yorit.
 8. Natijalar va tarixiy ahamiyatini tushuntir.
 
-Sanalarni, shaxslarni va voqealarni to‘qib chiqarma.
+Sanalarni va tarixiy faktlarni to‘qib chiqarma.
 Noaniq ma’lumotni aniq fakt sifatida yozma.
 Mavzuga aloqasiz ma’lumot qo‘shma.
-
-TEST TALABLARI:
-Aynan 15 ta test tuz.
-Har bir savolda aynan 4 ta javob bo‘lsin.
-c — to‘g‘ri javob indeksi: 0, 1, 2 yoki 3.
-
-Testlar quyidagilarni qamrab olsin:
-- Tarixiy voqealar va sabablar.
-- Hukmdorlar va tarixiy shaxslar.
-- Davlatlar va hududiy o‘zgarishlar.
-- Muhim sanalar.
-- Iqtisodiy va madaniy hayot.
-- Tarixiy natijalar.
-
-Savollar takrorlanmasin.
-To‘g‘ri javoblar turli indekslarda bo‘lsin.
-Barcha testlar darsdagi ma’lumotlarga asoslangan bo‘lsin.
 
 FAQAT JSON qaytar:
 
 {
   "title": "${title}",
-  "text": "Kamida 700 so‘zli batafsil dars",
+  "text": "Batafsil dars matni",
   "dates": [
     "Sana — tarixiy voqea"
   ],
   "people": [
     "Shaxs — tarixdagi o‘rni"
-  ],
+  ]
+}
+`;
+
+  const data = await groqRequest(
+    apiKey,
+    [
+      {
+        role: "system",
+        content:
+          "Sen professional tarix o‘qituvchisisan. Faqat to‘g‘ri JSON qaytar."
+      },
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    3000
+  );
+
+  if (!data || typeof data !== "object") {
+    throw new Error("AI dars ma’lumotini qaytarmadi.");
+  }
+
+  const text = String(data.text || "").trim();
+
+  if (text.length < 500) {
+    throw new Error("Dars matni juda qisqa.");
+  }
+
+  return {
+    title: String(data.title || title),
+    text,
+    dates: Array.isArray(data.dates)
+      ? data.dates.map(String)
+      : [],
+    people: Array.isArray(data.people)
+      ? data.people.map(String)
+      : []
+  };
+}
+
+// 2. 15 TA TEST YARATISH
+async function generateTests(apiKey, title, grade, lessonText) {
+  const prompt = `
+Sen professional tarix testlari tuzuvchisisan.
+
+Sinf: ${grade}
+Mavzu: ${title}
+
+Quyidagi dars asosida AYNAN 15 TA test tuz.
+
+DARS MATNI:
+${lessonText.slice(0, 12000)}
+
+TALABLAR:
+1. Aynan 15 ta savol bo‘lsin.
+2. Har bir savolda aynan 4 ta javob bo‘lsin.
+3. c — to‘g‘ri javob indeksi: 0, 1, 2 yoki 3.
+4. Savollar bir-birini takrorlamasin.
+5. To‘g‘ri javoblar turli indekslarda bo‘lsin.
+6. Savollar darsdagi ma’lumotlarga asoslangan bo‘lsin.
+7. Muhim sanalar, shaxslar, voqealar va tarixiy natijalarni qamrab ol.
+
+FAQAT JSON qaytar:
+
+{
   "tests": [
     {
       "q": "Savol",
@@ -286,22 +335,62 @@ FAQAT JSON qaytar:
 }
 `;
 
-  const data = await groqRequest(apiKey, [
-    {
-      role: "system",
-      content:
-        "Sen professional tarix o‘qituvchisisan. Faqat to‘g‘ri JSON qaytar."
-    },
-    {
-      role: "user",
-      content: prompt
-    }
-  ]);
+  const data = await groqRequest(
+    apiKey,
+    [
+      {
+        role: "system",
+        content:
+          "Faqat JSON qaytar. Aynan 15 ta to‘liq test yarat."
+      },
+      {
+        role: "user",
+        content: prompt
+      }
+    ],
+    2500
+  );
 
-  return validateLesson(data, title);
+  const tests = normalizeTests(data.tests);
+
+  if (tests.length !== 15) {
+    throw new Error(
+      `AI ${tests.length}/15 ta yaroqli test yaratdi.`
+    );
+  }
+
+  return tests;
 }
 
-// ASOSIY FUNKSIYA
+// ASOSIY DARS FUNKSIYASI
+async function generateLesson(apiKey, title, grade) {
+  console.log("Dars matni yaratilmoqda:", title);
+
+  const lessonData = await generateLessonText(
+    apiKey,
+    title,
+    grade
+  );
+
+  console.log("15 ta test yaratilmoqda:", title);
+
+  const tests = await generateTests(
+    apiKey,
+    title,
+    grade,
+    lessonData.text
+  );
+
+  return validateLesson(
+    {
+      ...lessonData,
+      tests
+    },
+    title
+  );
+}
+
+// REDIS KESH VA ASOSIY FUNKSIYA
 async function getLesson7(title, grade, redis) {
   const apiKey = process.env.GROQ_API_KEY;
 
@@ -321,15 +410,16 @@ async function getLesson7(title, grade, redis) {
   const cacheKey =
     `arabboy_lesson:${CACHE_VERSION}:${safeGrade}:${safeTitle}`;
 
-  // AVVAL REDIS KESHINI TEKSHIRISH
+  // REDIS KESHINI TEKSHIRISH
   if (redis) {
     try {
       const saved = await redis.get(cacheKey);
 
       if (saved) {
-        const savedData = typeof saved === "string"
-          ? JSON.parse(saved)
-          : saved;
+        const savedData =
+          typeof saved === "string"
+            ? JSON.parse(saved)
+            : saved;
 
         const cached = validateLesson(
           savedData,
@@ -341,24 +431,20 @@ async function getLesson7(title, grade, redis) {
       }
     } catch (error) {
       console.error(
-        "Keshni o‘qish xatosi:",
+        "Redis keshini o‘qish xatosi:",
         error.message
       );
     }
   }
 
-  console.log(
-    "Yangi dars yaratilmoqda:",
-    safeTitle
-  );
-
+  // YANGI DARS YARATISH
   const lesson = await generateLesson(
     apiKey,
     safeTitle,
     safeGrade
   );
 
-  // TAYYOR DARSNI REDISGA SAQLASH
+  // REDISGA SAQLASH
   if (redis) {
     try {
       await redis.set(
@@ -366,9 +452,7 @@ async function getLesson7(title, grade, redis) {
         JSON.stringify(lesson)
       );
 
-      console.log(
-        "Dars va 15 ta test Redisga saqlandi."
-      );
+      console.log("Dars Redisga saqlandi.");
     } catch (error) {
       console.error(
         "Redis saqlash xatosi:",
@@ -407,8 +491,9 @@ function formatLesson7(lesson) {
   return text;
 }
 
-// EKSPORT — API/INDEX.JS SHU FUNKSIYALARNI ISHLATADI
+// EKSPORT
 module.exports = {
   getLesson7,
   formatLesson7
 };
+
