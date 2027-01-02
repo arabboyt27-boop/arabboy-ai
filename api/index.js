@@ -2,6 +2,7 @@
 
 
 
+
 const { Redis } = require("@upstash/redis");
 const { getLesson7, formatLesson7 } = require("./lessons7");
 const { handleGame } = require("./games");
@@ -157,10 +158,7 @@ const TOPICS = {
 
 const MAIN_MENU = {
   keyboard: [
-    [{
-      text: "🚀 ARABBOY AI Mini App",
-      web_app: { url: MINI_APP_URL }
-    }],
+    [{ text: "🚀 ARABBOY AI Mini App", web_app: { url: MINI_APP_URL } }],
     ["🇺🇿 O‘zbekiston tarixi"],
     ["🗺 Tarixiy atlas", "🎮 O‘yinlar"],
     ["📅 Muhim sanalar", "👤 Tarixiy shaxslar"],
@@ -183,9 +181,7 @@ function gradeMenu() {
 }
 
 function topicMenu(grade) {
-  const topics = TOPICS[grade] || [];
-  const keyboard = topics.map(topic => [topic]);
-
+  const keyboard = (TOPICS[grade] || []).map(topic => [topic]);
   keyboard.push(["⬅️ Sinflar ro‘yxati"]);
   keyboard.push(["🏠 Bosh menyu"]);
 
@@ -195,7 +191,6 @@ function topicMenu(grade) {
   };
 }
 
-// TELEGRAM XABAR YUBORISH
 async function send(chatId, text, replyMarkup) {
   const body = {
     chat_id: chatId,
@@ -220,7 +215,6 @@ async function send(chatId, text, replyMarkup) {
   return data;
 }
 
-// TYPING HOLATINI YANGILASH
 function startTyping(chatId) {
   let stopped = false;
   let timer = null;
@@ -232,10 +226,7 @@ function startTyping(chatId) {
       await fetch(`${API}/sendChatAction`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          action: "typing"
-        })
+        body: JSON.stringify({ chat_id: chatId, action: "typing" })
       });
     } catch (error) {
       console.error("Typing xatosi:", error.message);
@@ -243,7 +234,6 @@ function startTyping(chatId) {
   };
 
   sendTyping();
-
   timer = setInterval(sendTyping, 4000);
 
   return () => {
@@ -254,7 +244,6 @@ function startTyping(chatId) {
 
 async function withTyping(chatId, callback) {
   const stopTyping = startTyping(chatId);
-
   try {
     return await callback();
   } finally {
@@ -268,7 +257,6 @@ async function sendLongText(chatId, text) {
 
   while (remaining.length > limit) {
     let cut = remaining.lastIndexOf("\n", limit);
-
     if (cut < 1000) cut = limit;
 
     await send(chatId, remaining.slice(0, cut));
@@ -278,7 +266,6 @@ async function sendLongText(chatId, text) {
   if (remaining) await send(chatId, remaining);
 }
 
-// SINFNI SAQLASH
 async function saveGrade(chatId, grade) {
   await redis.set(`arabboy_grade:${chatId}`, grade);
 }
@@ -287,7 +274,6 @@ async function getGrade(chatId) {
   return await redis.get(`arabboy_grade:${chatId}`);
 }
 
-// TAXALLUS
 async function askNickname(chatId) {
   await redis.set(`arabboy_waiting_nickname:${chatId}`, "1");
 
@@ -307,12 +293,7 @@ async function showProfile(chatId) {
   const profile = await getProfile(chatId);
 
   if (!profile || !profile.nickname) {
-    await send(
-      chatId,
-      "👤 Profilingiz hali yaratilmagan.\n\nAvval taxallus tanlang:",
-      MAIN_MENU
-    );
-
+    await send(chatId, "👤 Profilingiz hali yaratilmagan.\n\nAvval taxallus tanlang:", MAIN_MENU);
     await askNickname(chatId);
     return;
   }
@@ -335,11 +316,7 @@ async function showRanking(chatId) {
   const ranking = await getRanking();
 
   if (!ranking.length) {
-    await send(
-      chatId,
-      "🏆 Reyting hozircha bo‘sh.\n\nTest ishlang va birinchi bo‘lib ball to‘plang!",
-      MAIN_MENU
-    );
+    await send(chatId, "🏆 Reyting hozircha bo‘sh.\n\nTest ishlang va birinchi bo‘lib ball to‘plang!", MAIN_MENU);
     return;
   }
 
@@ -347,8 +324,7 @@ async function showRanking(chatId) {
   const medals = ["🥇", "🥈", "🥉"];
 
   ranking.forEach((user, index) => {
-    const medal = medals[index] || `${index + 1}.`;
-    result += `${medal} ${user.nickname || "O‘quvchi"} — ${user.points || 0} ball\n`;
+    result += `${medals[index] || `${index + 1}.`} ${user.nickname || "O‘quvchi"} — ${user.points || 0} ball\n`;
   });
 
   const profile = await getProfile(chatId);
@@ -362,7 +338,7 @@ async function showRanking(chatId) {
   await send(chatId, result, MAIN_MENU);
 }
 
-// TEST BOSHLASH
+// ODDIY DARS TESTI
 async function startQuiz(chatId, lesson) {
   if (!lesson.tests || !lesson.tests.length) {
     await send(chatId, "⚠️ Bu mavzu uchun test savollari topilmadi.", MAIN_MENU);
@@ -395,12 +371,10 @@ async function showQuestion(chatId) {
   if (quiz.index >= quiz.questions.length) {
     const total = quiz.questions.length;
     const score = quiz.score;
-    const percent = Math.round(score / total * 100);
+    const percent = Math.round((score / total) * 100);
 
     await redis.del(`lesson7quiz:${chatId}`);
-
-    const bonus = 20;
-    await addPoints(chatId, bonus, 0, 1);
+    await addPoints(chatId, 20, 0, 1);
 
     await send(
       chatId,
@@ -408,36 +382,29 @@ async function showQuestion(chatId) {
       `📚 Mavzu: ${quiz.title}\n` +
       `✅ To‘g‘ri javoblar: ${score}/${total}\n` +
       `📊 Natija: ${percent}%\n` +
-      `⭐ Test yakuni bonusi: +${bonus} ball\n\n` +
+      `⭐ Test yakuni bonusi: +20 ball\n\n` +
       `Jami to‘plangan ballaringiz profilingizda saqlanadi!\n\nBarakalla!`,
       MAIN_MENU
     );
-
     return;
   }
 
   const question = quiz.questions[quiz.index];
   const buttons = question.a.map(answer => [answer]);
-
   buttons.push(["🏠 Bosh menyu"]);
 
   await send(
     chatId,
     `❓ ${quiz.index + 1}/${quiz.questions.length}\n\n${question.q}`,
-    {
-      keyboard: buttons,
-      resize_keyboard: true
-    }
+    { keyboard: buttons, resize_keyboard: true }
   );
 }
 
 async function answerQuiz(chatId, answer) {
   const quiz = await redis.get(`lesson7quiz:${chatId}`);
-
   if (!quiz) return false;
 
   const question = quiz.questions[quiz.index];
-
   if (!question) return false;
 
   const selected = question.a.indexOf(answer);
@@ -452,14 +419,10 @@ async function answerQuiz(chatId, answer) {
     await addPoints(chatId, 10, 1, 0);
     await send(chatId, "✅ To‘g‘ri javob! +10 ball");
   } else {
-    await send(
-      chatId,
-      `❌ Noto‘g‘ri javob.\n\nTo‘g‘ri javob: ${question.a[question.c]}`
-    );
+    await send(chatId, `❌ Noto‘g‘ri javob.\n\nTo‘g‘ri javob: ${question.a[question.c]}`);
   }
 
   quiz.index += 1;
-
   await redis.set(`lesson7quiz:${chatId}`, quiz);
   await showQuestion(chatId);
 
@@ -480,15 +443,11 @@ async function openLesson(chatId, title) {
     return;
   }
 
-  await send(
-    chatId,
-    `⏳ ${title}\n\nDars tayyorlanmoqda. Iltimos, kuting...`
-  );
+  await send(chatId, `⏳ ${title}\n\nDars tayyorlanmoqda. Iltimos, kuting...`);
 
   try {
     await withTyping(chatId, async () => {
       const lesson = await getLesson7(title, grade, redis);
-
       await sendLongText(chatId, formatLesson7(lesson));
 
       await redis.set(`arabboy_current_lesson:${chatId}`, title);
@@ -506,7 +465,6 @@ async function openLesson(chatId, title) {
         }
       );
     });
-
   } catch (error) {
     console.error("Dars xatosi:", error);
 
@@ -518,7 +476,7 @@ async function openLesson(chatId, title) {
   }
 }
 
-// MINI APP MA'LUMOTLARI
+// MINI APP
 async function onWebAppData(message) {
   const chatId = message.chat.id;
 
@@ -555,12 +513,7 @@ async function onWebAppData(message) {
           await startQuiz(chatId, lesson);
         } catch (error) {
           console.error("Mini App test xatosi:", error);
-
-          await send(
-            chatId,
-            `⚠️ Testni tayyorlashda xatolik.\n\nSabab: ${error.message}`,
-            MAIN_MENU
-          );
+          await send(chatId, `⚠️ Testni tayyorlashda xatolik.\n\nSabab: ${error.message}`, MAIN_MENU);
         }
       });
 
@@ -568,15 +521,9 @@ async function onWebAppData(message) {
     }
 
     await send(chatId, "Mini App buyrug‘i tanilmadi.", MAIN_MENU);
-
   } catch (error) {
     console.error("Mini App ma'lumot xatosi:", error);
-
-    await send(
-      chatId,
-      "⚠️ Mini App ma’lumotini qayta ishlashda xatolik yuz berdi.",
-      MAIN_MENU
-    );
+    await send(chatId, "⚠️ Mini App ma’lumotini qayta ishlashda xatolik yuz berdi.", MAIN_MENU);
   }
 }
 
@@ -587,18 +534,13 @@ async function onMessage(message) {
   const chatId = message.chat.id;
   const text = message.text.trim();
 
-  const waitingNickname = await redis.get(
-    `arabboy_waiting_nickname:${chatId}`
-  );
+  const waitingNickname = await redis.get(`arabboy_waiting_nickname:${chatId}`);
 
   if (waitingNickname) {
     const result = await setNickname(chatId, text);
 
     if (!result.ok) {
-      await send(
-        chatId,
-        `⚠️ ${result.message}\n\nBoshqa taxallus yuboring:`
-      );
+      await send(chatId, `⚠️ ${result.message}\n\nBoshqa taxallus yuboring:`);
       return;
     }
 
@@ -609,16 +551,17 @@ async function onMessage(message) {
       `🎉 Taxallusingiz saqlandi!\n\n🏷 ${result.nickname}\n\nEndi testlarda ball to‘plashingiz mumkin!`,
       MAIN_MENU
     );
-
     return;
   }
 
+  // BOSH MENYU
   if (
     text === "/start" ||
     text === "🏠 Bosh menyu" ||
     text === "⬅️ Bosh menyu"
   ) {
     await redis.del(`lesson7quiz:${chatId}`);
+    await redis.del(`game:${chatId}`);
 
     await send(
       chatId,
@@ -628,7 +571,6 @@ async function onMessage(message) {
       "Mini App orqali barcha bo‘limlardan foydalanishingiz mumkin!",
       MAIN_MENU
     );
-
     return;
   }
 
@@ -647,7 +589,29 @@ async function onMessage(message) {
     return;
   }
 
-  // TEST JAVOBLARI
+  // O‘YINLAR: o‘yin menyusi, daraja va javoblar
+  // handleGame faol o‘yin bo‘lmasa null qaytaradi.
+  try {
+    const gameResult = await handleGame(chatId, text, redis);
+
+    if (gameResult) {
+      await send(chatId, gameResult.answer, {
+        keyboard: gameResult.keyboard,
+        resize_keyboard: true
+      });
+      return;
+    }
+  } catch (error) {
+    console.error("O‘yin xatosi:", error);
+    await send(
+      chatId,
+      `⚠️ O‘yin xatosi yuz berdi.\n\nSabab: ${error.message}`,
+      MAIN_MENU
+    );
+    return;
+  }
+
+  // ODDIY DARS TESTI
   const answered = await answerQuiz(chatId, text);
   if (answered) return;
 
@@ -664,7 +628,6 @@ async function onMessage(message) {
       `📚 ${text}\n\nO‘rganmoqchi bo‘lgan mavzuni tanlang:`,
       topicMenu(text)
     );
-
     return;
   }
 
@@ -681,23 +644,15 @@ async function onMessage(message) {
     } else {
       await send(chatId, "Sinfni tanlang:", gradeMenu());
     }
-
     return;
   }
 
   if (text === "📝 Testni boshlash") {
-    const title = await redis.get(
-      `arabboy_current_lesson:${chatId}`
-    );
-
+    const title = await redis.get(`arabboy_current_lesson:${chatId}`);
     const grade = await getGrade(chatId);
 
     if (!title || !grade) {
-      await send(
-        chatId,
-        "Avval dars mavzusini tanlang.",
-        gradeMenu()
-      );
+      await send(chatId, "Avval dars mavzusini tanlang.", gradeMenu());
       return;
     }
 
@@ -705,18 +660,11 @@ async function onMessage(message) {
       try {
         const lesson = await getLesson7(title, grade, redis);
         await startQuiz(chatId, lesson);
-
       } catch (error) {
         console.error("Test xatosi:", error);
-
-        await send(
-          chatId,
-          `⚠️ Testni ochishda xatolik.\n\nSabab: ${error.message}`,
-          MAIN_MENU
-        );
+        await send(chatId, `⚠️ Testni ochishda xatolik.\n\nSabab: ${error.message}`, MAIN_MENU);
       }
     });
-
     return;
   }
 
@@ -789,30 +737,6 @@ async function onMessage(message) {
     return;
   }
 
-  if (text === "🎮 O‘yinlar") {
-    try {
-      if (typeof handleGame === "function") {
-        await handleGame(chatId, text, send);
-      } else {
-        await send(
-          chatId,
-          "🎮 O‘yinlar bo‘limi mavjud emas.",
-          MAIN_MENU
-        );
-      }
-    } catch (error) {
-      console.error("O‘yin xatosi:", error);
-
-      await send(
-        chatId,
-        "🎮 O‘yinlar bo‘limini ochishda xatolik yuz berdi.",
-        MAIN_MENU
-      );
-    }
-
-    return;
-  }
-
   const grade = await getGrade(chatId);
 
   if (grade && TOPICS[grade] && TOPICS[grade].includes(text)) {
@@ -820,19 +744,13 @@ async function onMessage(message) {
     return;
   }
 
-  await send(
-    chatId,
-    "Kerakli bo‘limni menyudan tanlang.",
-    MAIN_MENU
-  );
+  await send(chatId, "Kerakli bo‘limni menyudan tanlang.", MAIN_MENU);
 }
 
 // VERCEL WEBHOOK
 module.exports = async function handler(req, res) {
   if (req.method === "GET") {
-    return res.status(200).send(
-      "ARABBOY AI webhook ishlayapti."
-    );
+    return res.status(200).send("ARABBOY AI webhook ishlayapti.");
   }
 
   if (req.method !== "POST") {
@@ -851,10 +769,9 @@ module.exports = async function handler(req, res) {
     }
 
     return res.status(200).json({ ok: true });
-
   } catch (error) {
     console.error("Webhook xatosi:", error);
-
     return res.status(200).json({ ok: true });
   }
 };
+
