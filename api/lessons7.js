@@ -1,17 +1,15 @@
 
 
+
 const GROQ_MODEL = "openai/gpt-oss-120b";
-const CACHE_VERSION = "v8";
+const CACHE_VERSION = "v9";
 
 const sleep = ms =>
   new Promise(resolve => setTimeout(resolve, ms));
 
 function parseSaved(value) {
   if (!value) return null;
-
-  return typeof value === "string"
-    ? JSON.parse(value)
-    : value;
+  return typeof value === "string" ? JSON.parse(value) : value;
 }
 
 function cleanJson(content) {
@@ -37,7 +35,7 @@ function cleanJson(content) {
   }
 }
 
-// TESTLARNI TOZALASH VA TEKSHIRISH
+// TESTLARNI TEKSHIRISH
 function normalizeTests(rawTests) {
   if (!Array.isArray(rawTests)) return [];
 
@@ -45,16 +43,14 @@ function normalizeTests(rawTests) {
   const seen = new Set();
 
   const englishWords =
-    /\b(when|where|who|what|which|why|how|was|were|is|are|did|does|the|and|officially|proclaimed|established|which of|according to)\b/i;
+    /\b(when|where|who|what|which|why|how|was|were|is|are|did|does|the|and|officially|proclaimed|established)\b/i;
 
   const russianLetters = /[А-Яа-яЁё]/;
 
   for (const item of rawTests) {
     if (!item || typeof item !== "object") continue;
 
-    const q = String(
-      item.q || item.question || ""
-    ).trim();
+    const q = String(item.q || item.question || "").trim();
 
     const answers = Array.isArray(item.a)
       ? item.a
@@ -62,15 +58,13 @@ function normalizeTests(rawTests) {
         ? item.options
         : [];
 
-    const a = answers
-      .slice(0, 4)
-      .map(x => String(x || "").trim());
+    const a = answers.slice(0, 4).map(x =>
+      String(x || "").trim()
+    );
 
     let c = item.c ?? item.correct;
 
-    if (typeof c === "string") {
-      c = Number(c);
-    }
+    if (typeof c === "string") c = Number(c);
 
     if (
       !q ||
@@ -79,30 +73,19 @@ function normalizeTests(rawTests) {
       !Number.isInteger(c) ||
       c < 0 ||
       c > 3
-    ) {
-      continue;
-    }
+    ) continue;
 
     if (
       englishWords.test(q) ||
       russianLetters.test(q)
-    ) {
-      continue;
-    }
+    ) continue;
 
-    if (
-      a.some(answer =>
-        englishWords.test(answer) ||
-        russianLetters.test(answer)
-      )
-    ) {
-      continue;
-    }
+    if (a.some(answer =>
+      englishWords.test(answer) ||
+      russianLetters.test(answer)
+    )) continue;
 
-    const key = q
-      .toLowerCase()
-      .replace(/\s+/g, " ")
-      .trim();
+    const key = q.toLowerCase().replace(/\s+/g, " ").trim();
 
     if (seen.has(key)) continue;
 
@@ -120,7 +103,6 @@ function mergeTests(first, second) {
   ]).slice(0, 15);
 }
 
-// DARSNI TEKSHIRISH
 function validateLesson(data, title) {
   if (!data || typeof data !== "object") {
     throw new Error("Dars ma’lumoti noto‘g‘ri.");
@@ -154,21 +136,21 @@ function validateLesson(data, title) {
   return lesson;
 }
 
-// GROQ API SO‘ROVI
-async function groqRequest(
-  apiKey,
-  messages,
-  maxTokens = 1800
-) {
+// GROQ API
+async function groqRequest(apiKey, messages, maxCompletionTokens = 3500) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const controller = new AbortController();
 
     const timeout = setTimeout(
       () => controller.abort(),
-      45000
+      55000
     );
 
     try {
+      const tokenLimit = attempt === 1
+        ? maxCompletionTokens
+        : Math.ceil(maxCompletionTokens * 1.5);
+
       const response = await fetch(
         "https://api.groq.com/openai/v1/chat/completions",
         {
@@ -187,8 +169,10 @@ async function groqRequest(
               type: "json_object"
             },
 
+            reasoning_effort: "low",
+            reasoning_format: "hidden",
             temperature: 0.2,
-            max_tokens: maxTokens
+            max_completion_tokens: tokenLimit
           }),
 
           signal: controller.signal
@@ -198,10 +182,20 @@ async function groqRequest(
       const responseText = await response.text();
 
       if (!response.ok) {
-        if (
-          response.status === 429 &&
-          attempt === 1
-        ) {
+        const isJsonLimitError =
+          response.status === 400 &&
+          /json_validate_failed|max completion tokens reached/i.test(
+            responseText
+          );
+
+        if (isJsonLimitError && attempt === 1) {
+          console.log(
+            "JSON javobi uzildi. Kattaroq token limiti bilan qayta urinilmoqda."
+          );
+          continue;
+        }
+
+        if (response.status === 429 && attempt === 1) {
           let waitSeconds = 15;
 
           const match = responseText.match(
@@ -209,8 +203,7 @@ async function groqRequest(
           );
 
           if (match) {
-            waitSeconds =
-              Math.ceil(Number(match[1])) + 2;
+            waitSeconds = Math.ceil(Number(match[1])) + 2;
           }
 
           if (waitSeconds > 20) {
@@ -219,16 +212,12 @@ async function groqRequest(
             );
           }
 
-          console.log(
-            `Groq limiti: ${waitSeconds} soniya kutilmoqda.`
-          );
-
           await sleep(waitSeconds * 1000);
           continue;
         }
 
         throw new Error(
-          `Groq API ${response.status}: ${responseText.slice(0, 400)}`
+          `Groq API ${response.status}: ${responseText.slice(0, 500)}`
         );
       }
 
@@ -240,8 +229,15 @@ async function groqRequest(
       }
 
       if (choice.finish_reason === "length") {
+        if (attempt === 1) {
+          console.log(
+            "AI javobi token chegarasiga yetdi. Qayta urinilmoqda."
+          );
+          continue;
+        }
+
         throw new Error(
-          "AI javobi uzildi. Keyinroq qayta urinib ko‘ring."
+          "AI javobi ikki urinishda ham uzildi. Keyinroq qayta urinib ko‘ring."
         );
       }
 
@@ -262,13 +258,11 @@ async function groqRequest(
   throw new Error("Groq API bilan bog‘lanib bo‘lmadi.");
 }
 
-// DARS MATNINI YARATISH
-async function generateLessonText(
-  apiKey,
-  title,
-  grade
-) {
+// DARS YARATISH
+async function generateLessonText(apiKey, title, grade) {
   const prompt = `
+Sen O‘zbekiston tarixi fanidan tajribali o‘qituvchisan.
+
 Sinf: ${grade}
 Fan: O‘zbekiston tarixi
 Mavzu: ${title}
@@ -276,7 +270,7 @@ Mavzu: ${title}
 Faqat o‘zbek tilida, lotin yozuvida yoz.
 
 Mavzu bo‘yicha taxminan 650-700 so‘zli,
-mazmunli va batafsil tarix darsi tayyorla.
+batafsil va mazmunli dars tayyorla.
 
 Quyidagilarni yorit:
 - tarixiy sharoit va sabablar;
@@ -287,21 +281,17 @@ Quyidagilarni yorit:
 - iqtisodiy va madaniy hayot;
 - tarixiy natijalar va ahamiyati.
 
-Tarixiy faktlarni to‘qib chiqarma.
+Faktlarni to‘qib chiqarma.
 Mavzuga aloqasiz ma’lumot qo‘shma.
-Juda qisqa javob yozma.
+Javobni JSON ichida to‘liq ber.
 
-FAQAT JSON qaytar:
+Faqat quyidagi JSON shaklida javob ber:
 
 {
   "title": "Dars mavzusi",
   "text": "Darsning to‘liq matni",
-  "dates": [
-    "Sana — tarixiy voqea"
-  ],
-  "people": [
-    "Shaxs — tarixdagi o‘rni"
-  ]
+  "dates": ["Sana — tarixiy voqea"],
+  "people": ["Shaxs — tarixdagi o‘rni"]
 }
 `;
 
@@ -311,14 +301,14 @@ FAQAT JSON qaytar:
       {
         role: "system",
         content:
-          "Sen tajribali O‘zbekiston tarixi o‘qituvchisisan. Faqat o‘zbek tilida, lotin yozuvida yoz. Faqat JSON qaytar."
+          "Faqat o‘zbek tilida, lotin yozuvida tarixiy dars yoz. Faqat JSON qaytar."
       },
       {
         role: "user",
         content: prompt
       }
     ],
-    2200
+    4000
   );
 
   const text = String(data.text || "").trim();
@@ -341,39 +331,35 @@ FAQAT JSON qaytar:
   };
 }
 
-// TESTLARNI YARATISH
-async function generateTests(
-  apiKey,
-  title,
-  grade,
-  lessonText
-) {
-  let tests = [];
-
-  // BIRINCHI SO‘ROV: 15 TA TEST
+// 15 TA TEST YARATISH
+async function generateTests(apiKey, title, grade, lessonText) {
   const prompt = `
 Sen O‘zbekiston tarixi fanidan test tuzuvchisan.
 
 Sinf: ${grade}
 Mavzu: ${title}
 
-DARS MAZMUNI:
+DARS MATNI:
 ${lessonText.slice(0, 5500)}
 
-FAQAT O‘ZBEK TILIDA, LOTIN YOZUVIDA YOZ.
+Aynan 15 ta test yarat.
 
-Aynan 15 ta turli test tuz.
+Barcha savollar va javoblar:
+- faqat o‘zbek tilida;
+- lotin yozuvida;
+- tarixiy jihatdan to‘g‘ri bo‘lsin.
 
 Har bir testda:
-- Savol o‘zbek tilida bo‘lsin.
-- 4 ta javob varianti bo‘lsin.
-- Faqat bitta javob to‘g‘ri bo‘lsin.
-- c to‘g‘ri javobning 0 dan 3 gacha indeksi bo‘lsin.
-- Savollar dars mazmuniga asoslangan bo‘lsin.
-- Inglizcha va ruscha so‘z ishlatma.
-- Savollar bir-birini takrorlamasin.
+- bitta savol;
+- to‘rtta javob varianti;
+- bitta to‘g‘ri javob;
+- c maydoni to‘g‘ri javob indeksi: 0, 1, 2 yoki 3.
 
-Faqat JSON qaytar:
+Savollar takrorlanmasin.
+Inglizcha va ruscha yozma.
+Javobni to‘liq JSON shaklida ber.
+
+Faqat quyidagi JSON shaklida javob ber:
 
 {
   "tests": [
@@ -397,45 +383,39 @@ Faqat JSON qaytar:
       {
         role: "system",
         content:
-          "Faqat o‘zbek tilida, lotin yozuvida 15 ta tarix testi tuz. Inglizcha yoki ruscha yozma. Faqat JSON qaytar."
+          "Faqat o‘zbek tilida, lotin yozuvida 15 ta tarix testi tuz. Faqat JSON qaytar."
       },
       {
         role: "user",
         content: prompt
       }
     ],
-    1800
+    3500
   );
 
-  tests = normalizeTests(data.tests);
+  let tests = normalizeTests(data.tests);
 
-  console.log(
-    `Birinchi urinish: ${tests.length}/15 ta test.`
-  );
+  console.log(`Birinchi urinish: ${tests.length}/15 test.`);
 
-  // FAQAT YETISHMAGAN TESTLARNI QAYTA SO‘RASH
+  // YETISHMAGAN TESTLARNI TO‘LDIRISH
   if (tests.length < 15) {
     const missing = 15 - tests.length;
 
     const existingQuestions = tests
-      .map((item, index) =>
-        `${index + 1}. ${item.q}`
-      )
+      .map((item, index) => `${index + 1}. ${item.q}`)
       .join("\n");
 
     const repairPrompt = `
-Sen O‘zbekiston tarixi test tuzuvchisisan.
-
 Mavzu: ${title}
 Sinf: ${grade}
 
-DARS MAZMUNI:
+DARS MATNI:
 ${lessonText.slice(0, 3500)}
 
-Quyidagi savollar allaqachon mavjud:
+Quyidagi testlar allaqachon mavjud:
 ${existingQuestions}
 
-Endi faqat ${missing} ta YANGI test yarat.
+Endi faqat ${missing} ta yangi test yarat.
 
 Mavjud savollarni takrorlama.
 Faqat o‘zbek tilida, lotin yozuvida yoz.
@@ -474,7 +454,7 @@ Faqat JSON qaytar:
           content: repairPrompt
         }
       ],
-      1000
+      1800
     );
 
     tests = mergeTests(
@@ -485,47 +465,36 @@ Faqat JSON qaytar:
 
   if (tests.length !== 15) {
     throw new Error(
-      `15 ta test o‘rniga ${tests.length} ta yaroqli test olindi. Birozdan keyin qayta urinib ko‘ring.`
+      `15 ta test o‘rniga ${tests.length} ta yaroqli test olindi.`
     );
   }
 
   return tests;
 }
 
-// REDISDAN MA’LUMOT OLISH
+// REDIS KESH
 async function readCache(redis, key) {
   if (!redis) return null;
 
   try {
     return parseSaved(await redis.get(key));
   } catch (error) {
-    console.error(
-      "Redis o‘qish xatosi:",
-      error.message
-    );
-
+    console.error("Redis o‘qish xatosi:", error.message);
     return null;
   }
 }
 
-// REDISGA MA’LUMOT SAQLASH
 async function saveCache(redis, key, value) {
   if (!redis) return;
 
   try {
-    await redis.set(
-      key,
-      JSON.stringify(value)
-    );
+    await redis.set(key, JSON.stringify(value));
   } catch (error) {
-    console.error(
-      "Redis saqlash xatosi:",
-      error.message
-    );
+    console.error("Redis saqlash xatosi:", error.message);
   }
 }
 
-// ASOSIY DARS FUNKSIYASI
+// ASOSIY FUNKSIYA
 async function getLesson7(title, grade, redis) {
   const apiKey = process.env.GROQ_API_KEY;
 
@@ -547,36 +516,26 @@ async function getLesson7(title, grade, redis) {
   const testsKey = `${baseKey}:tests`;
   const finalKey = `${baseKey}:complete`;
 
-  // 1. TAYYOR DARSNI TEKSHIRISH
-  const savedFinal = await readCache(
-    redis,
-    finalKey
-  );
+  // TAYYOR DARSNI TEKSHIRISH
+  const savedFinal = await readCache(redis, finalKey);
 
   if (savedFinal) {
     try {
-      console.log("Tayyor dars Redis keshidan olindi.");
       return validateLesson(savedFinal, safeTitle);
-    } catch (_) {
-      console.log("Tayyor kesh yaroqsiz, qayta yaratiladi.");
+    } catch (error) {
+      console.log("Tayyor kesh yaroqsiz:", error.message);
     }
   }
 
-  // 2. DARS MATNINI KESHIDAN OLISH
-  let lessonData = await readCache(
-    redis,
-    lessonKey
-  );
+  // DARS MATNINI KESHIDAN OLISH
+  let lessonData = await readCache(redis, lessonKey);
 
   if (
     !lessonData ||
     !lessonData.text ||
     String(lessonData.text).length < 500
   ) {
-    console.log(
-      "Yangi dars yaratilmoqda:",
-      safeTitle
-    );
+    console.log("Yangi dars yaratilmoqda:", safeTitle);
 
     lessonData = await generateLessonText(
       apiKey,
@@ -584,30 +543,18 @@ async function getLesson7(title, grade, redis) {
       safeGrade
     );
 
-    // TESTLARDA XATO BO‘LSA HAM DARS SAQLANIB QOLADI
-    await saveCache(
-      redis,
-      lessonKey,
-      lessonData
-    );
+    await saveCache(redis, lessonKey, lessonData);
   } else {
-    console.log("Dars matni Redis keshidan olindi.");
+    console.log("Dars matni keshdan olindi.");
   }
 
-  // 3. TESTLARNI KESHIDAN OLISH
-  let tests = await readCache(
-    redis,
-    testsKey
+  // TESTLARNI KESHIDAN OLISH
+  let tests = normalizeTests(
+    await readCache(redis, testsKey)
   );
 
-  tests = normalizeTests(tests);
-
-  // 4. TESTLAR BO‘LMASA YARATISH
   if (tests.length !== 15) {
-    console.log(
-      "15 ta test yaratilmoqda:",
-      safeTitle
-    );
+    console.log("Testlar yaratilmoqda:", safeTitle);
 
     tests = await generateTests(
       apiKey,
@@ -616,16 +563,11 @@ async function getLesson7(title, grade, redis) {
       lessonData.text
     );
 
-    await saveCache(
-      redis,
-      testsKey,
-      tests
-    );
+    await saveCache(redis, testsKey, tests);
   } else {
-    console.log("Testlar Redis keshidan olindi.");
+    console.log("Testlar keshdan olindi.");
   }
 
-  // 5. YAKUNIY DARSNI YIG‘ISH
   const lesson = validateLesson(
     {
       ...lessonData,
@@ -634,22 +576,14 @@ async function getLesson7(title, grade, redis) {
     safeTitle
   );
 
-  // 6. TO‘LIQ DARSNI KESHGA SAQLASH
-  await saveCache(
-    redis,
-    finalKey,
-    lesson
-  );
+  await saveCache(redis, finalKey, lesson);
 
-  console.log(
-    "Dars to‘liq tayyor va Redisga saqlandi:",
-    safeTitle
-  );
+  console.log("Dars to‘liq tayyor:", safeTitle);
 
   return lesson;
 }
 
-// TELEGRAM UCHUN FORMAT
+// TELEGRAM FORMAT
 function formatLesson7(lesson) {
   let text = `📖 ${lesson.title}\n\n`;
 
@@ -681,7 +615,6 @@ function formatLesson7(lesson) {
   return text;
 }
 
-// EKSPORT
 module.exports = {
   getLesson7,
   formatLesson7
