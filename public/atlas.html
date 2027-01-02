@@ -1,326 +1,215 @@
 
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ARABBOY AI — Tarixiy xarita</title>
-<style>
-*{box-sizing:border-box}
-body{
-  margin:0;padding:20px;
-  font-family:Arial,sans-serif;
-  background:linear-gradient(135deg,#101b35,#173d52);
-  color:white;text-align:center
-}
-.container{max-width:650px;margin:auto}
-h1{color:#ffd54a;font-size:27px}
-.card{
-  background:#ffffff12;
-  border:1px solid #ffffff25;
-  border-radius:18px;
-  padding:18px;margin:15px 0
-}
-.map{
-  background:#e8dfbd;
-  border-radius:15px;
-  padding:10px;
-  color:#243047
-}
-svg{width:100%;height:auto}
-.region{cursor:pointer;stroke:#604b2b;stroke-width:2}
-.region:hover{opacity:.75}
-.region.active{stroke:#e63946;stroke-width:5}
-button{
-  background:#ffca28;color:#18243b;
-  border:0;border-radius:12px;
-  padding:13px;margin:5px;
-  font-weight:bold;font-size:15px;
-  cursor:pointer
-}
-button:disabled{opacity:.5}
-.option{display:block;width:100%;margin:9px 0}
-#feedback{font-weight:bold;min-height:25px}
-#score{color:#ffd54a;font-size:19px}
-.small{color:#cbd5e1;font-size:13px}
-</style>
-</head>
-<body>
-<div class="container">
-<h1>🐝 ARABBOY AI</h1>
-<h3>🗺 TARIXIY XARITA</h3>
-
-<div class="card">
-  <h3>👑 Amir Temur davlati</h3>
-  <p id="question">Xaritada Samarqand joylashgan hududni tanlang.</p>
-  <div class="map">
-    <svg viewBox="0 0 500 330" aria-label="Tarixiy hududlarning sxematik xaritasi">
-      <path d="M65 80 L150 35 L240 60 L300 35 L410 90 L450 170 L390 245 L290 285 L180 250 L90 220 L40 145Z"
-      fill="#d8c99b" stroke="#604b2b" stroke-width="3"/>
-      
-      <path class="region" data-name="Xorazm" fill="#b5c98c"
-      d="M75 100 L150 65 L175 125 L135 170 L65 150Z"/>
-      <path class="region" data-name="Samarqand" fill="#e8b85c"
-      d="M175 125 L245 95 L285 150 L245 205 L165 185Z"/>
-      <path class="region" data-name="Xuroson" fill="#a9c5d6"
-      d="M245 205 L285 150 L370 165 L390 235 L300 270 L245 240Z"/>
-      <path class="region" data-name="Eron" fill="#c6a3c8"
-      d="M65 150 L135 170 L165 185 L180 250 L100 220 L45 175Z"/>
-      <path class="region" data-name="Iroq" fill="#d9a58c"
-      d="M370 165 L425 115 L450 175 L410 225 L390 235Z"/>
-
-      <g font-size="14" font-weight="bold" fill="#243047" text-anchor="middle">
-        <text x="115" y="115">Xorazm</text>
-        <text x="225" y="155">Samarqand</text>
-        <text x="320" y="215">Xuroson</text>
-        <text x="105" y="200">Eron</text>
-        <text x="410" y="175">Iroq</text>
-      </g>
-    </svg>
-  </div>
-  <p class="small">Eslatma: bu o‘quv mashqi uchun sxematik xarita, aniq tarixiy chegara xaritasi emas.</p>
-</div>
-
-<div class="card">
-  <p id="score">🏆 Ball: 0</p>
-  <p id="progress">Savol 1 / 5</p>
-  <div id="options"></div>
-  <p id="feedback"></p>
-  <button id="next" onclick="nextQuestion()" hidden>Keyingi savol ➜</button>
-</div>
-
-<button onclick="location.reload()">🔄 Qayta boshlash</button>
-</div>
-
-<script>
-const questions = [
- {q:"Amir Temur davlatining poytaxti qaysi shahar edi?",
-  a:["Buxoro","Samarqand","Xiva","Toshkent"],c:1},
- {q:"Amir Temur qaysi sulolaga asos solgan?",
-  a:["Shayboniylar","Boburiylar","Temuriylar","Saljuqiylar"],c:2},
- {q:"Temuriylar davrida mashhur rasadxona qaysi shaharda qurilgan?",
-  a:["Samarqand","Rim","Dehli","Bag‘dod"],c:0},
- {q:"Amir Temur qaysi yilda tug‘ilgan?",
-  a:["1220","1336","1405","1501"],c:1},
- {q:"Amir Temur davlati tarixida qaysi shahar muhim markaz bo‘lgan?",
-  a:["Parij","London","Samarqand","Madrid"],c:2}
-];
-
-let index=0, score=0, answered=false;
-
-function showQuestion(){
- const q=questions[index];
- document.getElementById("question").textContent=q.q;
- document.getElementById("progress").textContent=
-   `Savol ${index+1} / ${questions.length}`;
- document.getElementById("feedback").textContent="";
- document.getElementById("next").hidden=true;
- document.getElementById("options").innerHTML="";
- answered=false;
-
- q.a.forEach((answer,i)=>{
-  const b=document.createElement("button");
-  b.className="option";
-  b.textContent=answer;
-  b.onclick=()=>choose(i);
-  document.getElementById("options").appendChild(b);
- });
-}
-
-function choose(i){
- if(answered)return;
- answered=true;
- const q=questions[index];
- const buttons=document.querySelectorAll(".option");
- buttons.forEach(b=>b.disabled=true);
-
- if(i===q.c){
-  score++;
-  document.getElementById("feedback").textContent="✅ To‘g‘ri javob!";
- }else{
-  document.getElementById("feedback").textContent=
-   "❌ To‘g‘ri javob: "+q.a[q.c];
- }
- document.getElementById("score").textContent="🏆 Ball: "+score;
- document.getElementById("next").hidden=false;
-}
-
-function nextQuestion(){
- index++;
- if(index>=questions.length){
-  document.querySelector(".card:last-of-type").innerHTML=
-   `<h2>🏁 O‘yin tugadi!</h2>
-    <h1>${score} / ${questions.length}</h1>
-    <p>Natijangiz!</p>
-    <button onclick="location.reload()">Qayta o‘ynash</button>`;
-  return;
- }
- showQuestion();
-}
-showQuestion();
-</script>
-</body>
-</html>
 
 <!DOCTYPE html>
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ARABBOY AI — Tarixiy xarita</title>
+<title>ARABBOY AI — Tarixiy atlas</title>
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;padding:20px;
-  font-family:Arial,sans-serif;
-  background:linear-gradient(135deg,#101b35,#173d52);
-  color:white;text-align:center
-}
-.container{max-width:650px;margin:auto}
-h1{color:#ffd54a;font-size:27px}
-.card{
-  background:#ffffff12;
-  border:1px solid #ffffff25;
-  border-radius:18px;
-  padding:18px;margin:15px 0
-}
-.map{
-  background:#e8dfbd;
-  border-radius:15px;
-  padding:10px;
-  color:#243047
-}
-svg{width:100%;height:auto}
-.region{cursor:pointer;stroke:#604b2b;stroke-width:2}
-.region:hover{opacity:.75}
-.region.active{stroke:#e63946;stroke-width:5}
-button{
-  background:#ffca28;color:#18243b;
-  border:0;border-radius:12px;
-  padding:13px;margin:5px;
-  font-weight:bold;font-size:15px;
-  cursor:pointer
-}
-button:disabled{opacity:.5}
-.option{display:block;width:100%;margin:9px 0}
-#feedback{font-weight:bold;min-height:25px}
-#score{color:#ffd54a;font-size:19px}
-.small{color:#cbd5e1;font-size:13px}
+body{margin:0;font-family:Arial,sans-serif;background:#101b35;color:#fff}
+header{text-align:center;padding:28px 15px;background:linear-gradient(120deg,#102b48,#176078,#102b48)}
+header h1{color:#ffd54a;font-size:30px;margin:5px}
+header p{color:#dceafa}
+.container{max-width:1100px;margin:auto;padding:15px}
+.panel{background:#192b46;border:1px solid #36516e;border-radius:16px;padding:18px;margin:15px 0}
+h2{color:#ffd54a}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+button,select,input{border:0;border-radius:10px;padding:12px;font-size:15px}
+button{background:#ffca28;color:#17243b;font-weight:bold;cursor:pointer}
+button:hover{background:#ffe082}
+button.active{background:#fff;color:#102b48}
+input,select{background:#fff;color:#17243b;flex:1;min-width:150px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:14px}
+.topic{background:#223956;border:1px solid #49627e;border-radius:14px;padding:16px;cursor:pointer}
+.topic:hover{border-color:#ffd54a;transform:translateY(-2px)}
+.topic h3{color:#ffdc65;margin-top:5px}
+.tag{display:inline-block;background:#315b76;padding:5px 9px;border-radius:20px;font-size:12px}
+.muted{color:#c4d3e4;line-height:1.6}
+.date{color:#ffd54a;font-weight:bold}
+#detail{display:none;line-height:1.8}
+#detail h2{font-size:25px}
+#detail h3{color:#ffdc65}
+#detail li{margin:7px 0}
+.back{background:#dceafa;margin-bottom:15px}
+.map{background:#e9dfc1;border-radius:14px;padding:10px;color:#243047}
+.map svg{width:100%;height:auto}
+.map text{font-size:13px;font-weight:bold;fill:#243047}
+footer{text-align:center;padding:25px;color:#aebfd2}
+.option{display:block;width:100%;text-align:left;margin:8px 0;background:#294361;color:white}
+.option:disabled{opacity:.75}
+#feedback{font-weight:bold;color:#ffd54a}
+@media(max-width:600px){header h1{font-size:24px}.container{padding:10px}.panel{padding:13px}}
 </style>
 </head>
 <body>
-<div class="container">
+
+<header>
 <h1>🐝 ARABBOY AI</h1>
-<h3>🗺 TARIXIY XARITA</h3>
+<h2>🗺 O‘ZBEKISTON TARIXIY ATLAsI</h2>
+<p>Qadimgi davrdan mustaqil O‘zbekiston tarixigacha</p>
+</header>
 
-<div class="card">
-  <h3>👑 Amir Temur davlati</h3>
-  <p id="question">Xaritada Samarqand joylashgan hududni tanlang.</p>
-  <div class="map">
-    <svg viewBox="0 0 500 330" aria-label="Tarixiy hududlarning sxematik xaritasi">
-      <path d="M65 80 L150 35 L240 60 L300 35 L410 90 L450 170 L390 245 L290 285 L180 250 L90 220 L40 145Z"
-      fill="#d8c99b" stroke="#604b2b" stroke-width="3"/>
-      
-      <path class="region" data-name="Xorazm" fill="#b5c98c"
-      d="M75 100 L150 65 L175 125 L135 170 L65 150Z"/>
-      <path class="region" data-name="Samarqand" fill="#e8b85c"
-      d="M175 125 L245 95 L285 150 L245 205 L165 185Z"/>
-      <path class="region" data-name="Xuroson" fill="#a9c5d6"
-      d="M245 205 L285 150 L370 165 L390 235 L300 270 L245 240Z"/>
-      <path class="region" data-name="Eron" fill="#c6a3c8"
-      d="M65 150 L135 170 L165 185 L180 250 L100 220 L45 175Z"/>
-      <path class="region" data-name="Iroq" fill="#d9a58c"
-      d="M370 165 L425 115 L450 175 L410 225 L390 235Z"/>
+<div class="container">
 
-      <g font-size="14" font-weight="bold" fill="#243047" text-anchor="middle">
-        <text x="115" y="115">Xorazm</text>
-        <text x="225" y="155">Samarqand</text>
-        <text x="320" y="215">Xuroson</text>
-        <text x="105" y="200">Eron</text>
-        <text x="410" y="175">Iroq</text>
-      </g>
-    </svg>
-  </div>
-  <p class="small">Eslatma: bu o‘quv mashqi uchun sxematik xarita, aniq tarixiy chegara xaritasi emas.</p>
+<div class="panel">
+<h2>🗺 Tarixiy hududlar xaritasi</h2>
+<p class="muted">O‘zbekiston tarixida muhim o‘rin tutgan tarixiy o‘lkalar va shaharlar.</p>
+<div class="map">
+<svg viewBox="0 0 650 300">
+<path d="M35 110 L120 35 L230 55 L310 25 L420 65 L560 45 L615 140 L550 250 L420 265 L300 230 L170 270 L65 205Z" fill="#d8c99b" stroke="#705a35" stroke-width="3"/>
+<path d="M70 110 L150 65 L205 120 L150 170 L65 155Z" fill="#a9c98d" stroke="#705a35"/>
+<path d="M205 120 L310 75 L390 135 L320 190 L180 180Z" fill="#e9bd69" stroke="#705a35"/>
+<path d="M390 135 L520 95 L560 190 L440 240 L320 190Z" fill="#a9c5d6" stroke="#705a35"/>
+<path d="M100 185 L180 180 L250 235 L165 255 L70 205Z" fill="#c7a4c9" stroke="#705a35"/>
+<g text-anchor="middle">
+<text x="130" y="125">Xorazm</text>
+<text x="285" y="145">So‘g‘diyona</text>
+<text x="465" y="155">Farg‘ona</text>
+<text x="145" y="220">Baqtriya</text>
+<text x="350" y="220">Toshkent vohasi</text>
+</g>
+</svg>
+</div>
+<p class="muted">Eslatma: bu tarixiy hududlarni tanishtiruvchi sxematik tasvir, aniq geografik yoki siyosiy chegara xaritasi emas.</p>
 </div>
 
-<div class="card">
-  <p id="score">🏆 Ball: 0</p>
-  <p id="progress">Savol 1 / 5</p>
-  <div id="options"></div>
-  <p id="feedback"></p>
-  <button id="next" onclick="nextQuestion()" hidden>Keyingi savol ➜</button>
+<div class="panel" id="catalog">
+<h2>📚 Tarixiy mavzular</h2>
+<div class="filters">
+<button class="active" onclick="filterGrade('all',this)">Barchasi</button>
+<button onclick="filterGrade('7',this)">7-sinf</button>
+<button onclick="filterGrade('8',this)">8-sinf</button>
+<button onclick="filterGrade('9',this)">9-sinf</button>
+<button onclick="filterGrade('10',this)">10-sinf</button>
+</div>
+<input id="search" placeholder="🔎 Mavzu yoki tarixiy shaxsni qidiring..." oninput="render()">
+<div class="grid" id="topics"></div>
 </div>
 
-<button onclick="location.reload()">🔄 Qayta boshlash</button>
+<div class="panel" id="detail">
+<button class="back" onclick="goBack()">⬅ Orqaga</button>
+<div id="detailContent"></div>
 </div>
+
+<div class="panel">
+<h2>🏆 Bilimingizni sinang</h2>
+<p class="muted">Tarixiy bilimlaringizni test orqali mustahkamlang.</p>
+<button onclick="startQuiz()">Testni boshlash</button>
+<div id="quiz" style="margin-top:15px"></div>
+</div>
+
+</div>
+
+<footer>
+🐝 ARABBOY AI | Tarixni o‘rganamiz, kelajakni yaratamiz.
+</footer>
 
 <script>
-const questions = [
- {q:"Amir Temur davlatining poytaxti qaysi shahar edi?",
-  a:["Buxoro","Samarqand","Xiva","Toshkent"],c:1},
- {q:"Amir Temur qaysi sulolaga asos solgan?",
-  a:["Shayboniylar","Boburiylar","Temuriylar","Saljuqiylar"],c:2},
- {q:"Temuriylar davrida mashhur rasadxona qaysi shaharda qurilgan?",
-  a:["Samarqand","Rim","Dehli","Bag‘dod"],c:0},
- {q:"Amir Temur qaysi yilda tug‘ilgan?",
-  a:["1220","1336","1405","1501"],c:1},
- {q:"Amir Temur davlati tarixida qaysi shahar muhim markaz bo‘lgan?",
-  a:["Parij","London","Samarqand","Madrid"],c:2}
+const data=[
+{g:7,t:"Eng qadimgi odamlar va ibtidoiy jamiyat",period:"Eng qadimgi davr",date:"Paleolit — miloddan avvalgi davrlar",people:"Ibtidoiy odamlar",text:"O‘zbekiston hududida insoniyatning qadimgi manzilgohlari mavjud bo‘lgan. Teshiktosh, Selungur, Ko‘lbuloq kabi yodgorliklar qadimgi odamlar hayotini o‘rganishda muhim ahamiyatga ega. Ibtidoiy odamlar dastlab ovchilik va termachilik bilan shug‘ullangan. Keyinchalik dehqonchilik va chorvachilik shakllana boshlagan.",dates:["Paleolit — qadimgi tosh davri","Mezolit — o‘rta tosh davri","Neolit — yangi tosh davri"],places:"Teshiktosh, Selungur, Ko‘lbuloq",quiz:["Teshiktosh yodgorligi qaysi hududda joylashgan?","Surxondaryo","Xorazm","Farg‘ona","Samarqand",0]},
+{g:7,t:"Bronza davri va ilk dehqonchilik",period:"Bronza davri",date:"Miloddan avvalgi III–II ming yilliklar",people:"Qadimgi dehqon va hunarmandlar",text:"Bronza davrida metallga ishlov berish rivojlandi. Dehqonchilik, chorvachilik va hunarmandchilik kengaydi. O‘zbekiston janubida Sopollitepa va Jarqo‘ton kabi qadimgi manzilgohlar shakllandi. Aholi o‘troq hayot kechirib, turar joylar va xo‘jalik inshootlarini barpo etdi.",dates:["Miloddan avvalgi III–II ming yilliklar — bronza davri rivoji"],places:"Sopollitepa, Jarqo‘ton",quiz:["Bronza nimadan tayyorlanadi?","Mis va qalay","Oltin va kumush","Temir va oltin","Kumush va qo‘rg‘oshin",0]},
+{g:7,t:"Qadimgi Baqtriya, So‘g‘diyona va Xorazm",period:"Qadimgi davlatlar",date:"Miloddan avvalgi I ming yillik",people:"Qadimgi hukmdorlar",text:"O‘zbekiston hududida qadimda Baqtriya, So‘g‘diyona va Xorazm kabi tarixiy o‘lkalar mavjud bo‘lgan. Bu hududlarda dehqonchilik, hunarmandchilik va savdo rivojlangan. Amudaryo va Zarafshon vohalari qadimgi aholi hayotida muhim o‘rin tutgan. Qadimgi shaharlar va mudofaa inshootlari vujudga kelgan.",dates:["Miloddan avvalgi I ming yillik — qadimgi o‘lkalarning rivojlanishi"],places:"Baqtriya, So‘g‘diyona, Xorazm",quiz:["Qadimgi So‘g‘diyonaning muhim markazlaridan biri qaysi?","Samarqand","London","Rim","Afina",0]},
+{g:7,t:"Ahamoniylar va Aleksandr Makedonskiy",period:"Qadimgi davr",date:"Miloddan avvalgi VI–IV asrlar",people:"Kir II, Doro I, Aleksandr Makedonskiy",text:"Miloddan avvalgi VI asrda O‘rta Osiyoning ayrim hududlari Ahamoniylar davlati tarkibiga kiritildi. Keyinchalik Aleksandr Makedonskiy yurishlari natijasida mintaqada katta siyosiy o‘zgarishlar yuz berdi. Mahalliy aholi bosqinchilarga qarshi kurash olib bordi. Spitamen qarshilik harakatining mashhur rahbarlaridan biri bo‘lgan.",dates:["Miloddan avvalgi VI asr — Ahamoniylar hukmronligi","Miloddan avvalgi 329-yil — Aleksandrning So‘g‘diyonaga yurishi"],places:"Marakanda, Baqtriya, So‘g‘diyona",quiz:["Aleksandrga qarshi kurashgan mashhur sarkarda kim?","Spitamen","Ulug‘bek","Jaloliddin","Bobur",0]},
+{g:7,t:"Yunon-Baqtriya va Qang‘ davlati",period:"Qadimgi davlatlar",date:"Miloddan avvalgi III–II asrlar",people:"Yunon-Baqtriya hukmdorlari",text:"Salavkiylar davlatidan ajralib chiqqan Yunon-Baqtriya podsholigi mintaqada muhim siyosiy kuchga aylandi. Bu davrda shaharsozlik, savdo va madaniy aloqalar rivojlandi. Qang‘ davlati ham Sirdaryo bo‘ylarida shakllangan yirik siyosiy birlashmalardan biri edi.",dates:["Miloddan avvalgi III asr — Yunon-Baqtriya davlatining shakllanishi","Miloddan avvalgi II asr — Qang‘ davlatining kuchayishi"],places:"Baqtriya, Sirdaryo bo‘ylari",quiz:["Qang‘ davlati asosan qaysi daryo bo‘ylarida shakllangan?","Sirdaryo","Nil","Dunay","Volga",0]},
+{g:7,t:"Kushon podsholigi",period:"Qadimgi davlatlar",date:"Milodiy I–III asrlar",people:"Kanishka",text:"Kushon podsholigi O‘rta Osiyo va unga tutash hududlar tarixida muhim o‘rin egallagan. Kanishka davrida davlatning siyosiy va madaniy mavqei oshdi. Buyuk ipak yo‘li orqali savdo aloqalari kengaydi. Buddaviylik dini ham davlat hududida tarqaldi.",dates:["Milodiy I–III asrlar — Kushonlar davri","Kanishka — mashhur Kushon hukmdori"],places:"Dalvarzintepa, Termiz, Ayritom",quiz:["Kushonlarning mashhur hukmdori kim?","Kanishka","Spitamen","Temur","Abdullaxon",0]},
+{g:7,t:"IV–VII asrlarda Xorazm",period:"Ilk o‘rta asrlar",date:"IV–VII asrlar",people:"Xorazm hukmdorlari",text:"IV–VII asrlarda Xorazm o‘zining qadimiy davlatchilik an’analarini davom ettirdi. Sug‘orish inshootlari, qal’alar va shaharlar muhim ahamiyat kasb etdi. Tuproqqal’a va boshqa arxeologik yodgorliklar Xorazm madaniyatining yuksak darajasini ko‘rsatadi. Xorazm yozuvi va mahalliy boshqaruv an’analari rivojlandi.",dates:["IV–VII asrlar — Xorazmning siyosiy va madaniy taraqqiyoti"],places:"Tuproqqal’a, Ayozqal’a, Qo‘yqirilganqal’a",quiz:["Tuproqqal’a qaysi tarixiy hududga tegishli?","Xorazm","Farg‘ona","So‘g‘diyona","Baqtriya",0]},
+{g:7,t:"Turk xoqonligi va Eftaliylar",period:"Ilk o‘rta asrlar",date:"V–VIII asrlar",people:"Istami yabg‘u, Turk xoqonlari",text:"Eftaliylar V–VI asrlarda O‘rta Osiyoda katta siyosiy kuchga aylandi. VI asr o‘rtalarida Turk xoqonligi tashkil topdi. Turklar va sosoniylar ittifoqi natijasida Eftaliylar davlati zaiflashdi. Mintaqada turkiy qabilalarning siyosiy va madaniy ta’siri kuchaydi.",dates:["552-yil — Turk xoqonligining tashkil topishi","VI asr — Eftaliylar davlatining zaiflashishi"],places:"Choch, So‘g‘diyona, Farg‘ona",quiz:["Turk xoqonligi qachon tashkil topgan?","552-yil","651-yil","750-yil","999-yil",0]},
+{g:8,t:"Arablar istilosi va islom dinining tarqalishi",period:"Arablar davri",date:"VII–VIII asrlar",people:"Qutayba ibn Muslim",text:"VII–VIII asrlarda arab qo‘shinlarining Movarounnahrga yurishlari boshlandi. Qutayba ibn Muslim yurishlarda muhim rol o‘ynadi. Mahalliy aholining qarshilik harakatlari ham davom etdi. Islom dini asta-sekin keng tarqaldi va mintaqaning siyosiy, madaniy hayotiga ta’sir ko‘rsatdi.",dates:["705-yil — Qutayba ibn Muslimning Xuroson noibi bo‘lishi","VIII asr — Movarounnahrda arablar hukmronligining kuchayishi"],places:"Buxoro, Samarqand, Choch",quiz:["Arab yurishlari bilan bog‘liq mashhur sarkarda kim?","Qutayba ibn Muslim","Amir Temur","Bobur","Jaloliddin",0]},
+{g:8,t:"Somoniylar davlati",period:"O‘rta asrlar",date:"IX–X asrlar",people:"Ismoil Somoniy",text:"Somoniylar davlati IX–X asrlarda Movarounnahr va Xurosonda yuksaldi. Ismoil Somoniy davlatni mustahkamlashga katta hissa qo‘shdi. Buxoro poytaxt sifatida yirik siyosiy, ilmiy va madaniy markazga aylandi. Savdo, hunarmandchilik, ilm-fan va adabiyot rivojlandi.",dates:["819-yil — Somoniylar hokimiyatining kuchayishi boshlangan davr","892–907-yillar — Ismoil Somoniy hukmronligi","999-yil — Somoniylar davlatining tugashi"],places:"Buxoro, Samarqand",quiz:["Somoniylar davlatining mashhur hukmdori kim?","Ismoil Somoniy","Kanishka","Doro I","Amir Temur",0]},
+{g:8,t:"Qoraxoniylar va G‘aznaviylar",period:"O‘rta asrlar",date:"X–XII asrlar",people:"Mahmud G‘aznaviy",text:"X asr oxirida Qoraxoniylar Movarounnahrda hukmronlikni qo‘lga kiritdi. G‘aznaviylar esa Xuroson va unga tutash hududlarda kuchli davlat tuzdilar. Bu davrda turkiy sulolalarning siyosiy mavqei oshdi. Shaharlar, madrasalar va savdo yo‘llari rivojlandi.",dates:["999-yil — Qoraxoniylarning Buxoroni egallashi","X–XI asrlar — G‘aznaviylar davlatining yuksalishi"],places:"Buxoro, Samarqand, G‘azna",quiz:["999-yilda Buxoroni kimlar egallagan?","Qoraxoniylar","Somoniylar","Temuriylar","Shayboniylar",0]},
+{g:8,t:"Xorazmshohlar davlati va mo‘g‘ullar istilosi",period:"O‘rta asrlar",date:"XI–XIII asrlar",people:"Alauddin Muhammad, Jaloliddin Manguberdi",text:"Xorazmshohlar davlati XII–XIII asr boshlarida yirik siyosiy kuchga aylandi. Alauddin Muhammad davrida davlat hududi kengaydi. 1219-yildan mo‘g‘ullar yurishi boshlandi. Jaloliddin Manguberdi mo‘g‘ullarga qarshi kurashning mashhur rahbari sifatida tarixda qoldi.",dates:["1219-yil — mo‘g‘ullar istilosining boshlanishi","1221-yil — Jaloliddin Manguberdining kurashlari"],places:"Urganch, Buxoro, Samarqand",quiz:["Mo‘g‘ullarga qarshi kurashgan Xorazmshoh kim?","Jaloliddin Manguberdi","Ismoil Somoniy","Ulug‘bek","Abdullaxon",0]},
+{g:8,t:"Amir Temur va Temuriylar davlati",period:"Temuriylar",date:"XIV–XV asrlar",people:"Amir Temur, Shohrux, Ulug‘bek, Husayn Boyqaro",text:"Amir Temur 1370-yilda Movarounnahrda hokimiyatni qo‘lga kiritdi. Samarqand davlat poytaxtiga aylandi. Temuriylar davrida me’morchilik, ilm-fan va san’at yuksaldi. Ulug‘bek astronomiya va matematika rivojiga katta hissa qo‘shdi. Hirot ham muhim madaniy markazga aylandi.",dates:["1336-yil — Amir Temurning tug‘ilishi","1370-yil — Amir Temur hokimiyatining boshlanishi","1405-yil — Amir Temurning vafoti","XV asr — Temuriylar madaniyatining yuksalishi"],places:"Samarqand, Shahrisabz, Hirot",quiz:["Amir Temur qachon hokimiyatni qo‘lga kiritgan?","1370-yil","1336-yil","1405-yil","1501-yil",0]},
+{g:8,t:"Shayboniylar davlati",period:"Xonliklar davri",date:"XVI asr",people:"Muhammad Shayboniyxon, Ubaydullaxon, Abdullaxon II",text:"XVI asr boshlarida Muhammad Shayboniyxon Movarounnahrda yangi sulola hukmronligiga asos soldi. Buxoro muhim siyosiy markazga aylandi. Abdullaxon II davrida markaziy hokimiyatni mustahkamlashga intilish kuchaydi. Savdo, sug‘orish va me’morchilik rivojlandi.",dates:["1500–1501-yillar — Shayboniylarning Movarounnahrni egallashi","XVI asr — Buxoro xonligining kuchayishi"],places:"Buxoro, Samarqand, Toshkent",quiz:["Shayboniylar sulolasiga kim asos solgan?","Muhammad Shayboniyxon","Amir Temur","Bobur","Ulug‘bek",0]},
+{g:9,t:"Buxoro, Xiva va Qo‘qon xonliklari",period:"Xonliklar davri",date:"XVII–XIX asrlar",people:"Mang‘itlar, Qo‘ng‘irotlar, Minglar sulolasi vakillari",text:"O‘zbekiston hududida Buxoro amirligi, Xiva va Qo‘qon xonliklari mavjud bo‘lgan. Har bir davlatning o‘z boshqaruv tizimi, qo‘shini va iqtisodiy hayoti shakllangan. Ichki nizolar va o‘zaro urushlar siyosiy birlikni zaiflashtirgan. Shaharlar hunarmandchilik va savdo markazlari bo‘lib qolgan.",dates:["XVIII asr — Qo‘qon xonligining shakllanishi","XVIII–XIX asrlar — uch davlatning siyosiy hayoti"],places:"Buxoro, Xiva, Qo‘qon",quiz:["Qo‘qon xonligida hukmronlik qilgan sulola qaysi?","Minglar","Somoniylar","Temuriylar","Qoraxoniylar",0]},
+{g:9,t:"Rossiya imperiyasining O‘rta Osiyoni bosib olishi",period:"Mustamlaka davri",date:"XIX asrning ikkinchi yarmi",people:"Chernyayev, Kaufman va mahalliy qarshilik rahbarlari",text:"XIX asrning ikkinchi yarmida Rossiya imperiyasi O‘rta Osiyoga harbiy yurishlarni kuchaytirdi. Toshkent 1865-yilda bosib olindi. 1867-yilda Turkiston general-gubernatorligi tashkil etildi. Buxoro amirligi va Xiva xonligi Rossiya ta’siriga tushdi. Mahalliy aholining qarshilik harakatlari davom etdi.",dates:["1865-yil — Toshkentning bosib olinishi","1867-yil — Turkiston general-gubernatorligining tashkil etilishi","1873-yil — Xiva xonligining Rossiya bilan qaramlik munosabatlari"],places:"Toshkent, Samarqand, Xiva",quiz:["Turkiston general-gubernatorligi qachon tashkil etilgan?","1867-yil","1865-yil","1876-yil","1917-yil",0]},
+{g:9,t:"Jadidchilik harakati",period:"XX asr boshi",date:"XIX asr oxiri — XX asr boshi",people:"Mahmudxo‘ja Behbudiy, Munavvarqori, Abdulla Avloniy, Fitrat",text:"Jadidchilik ma’rifatparvarlik harakati sifatida shakllandi. Jadidlar yangi usul maktablarini ochish, ta’limni yangilash va xalqni ilm-ma’rifatga chorlashga intildilar. Matbuot, teatr va adabiyot orqali jamiyatni isloh qilish g‘oyalarini targ‘ib qildilar.",dates:["XIX asr oxiri — jadidchilikning shakllanishi","XX asr boshi — yangi usul maktablarining kengayishi"],places:"Toshkent, Samarqand, Buxoro",quiz:["Jadidlar asosan nimani targ‘ib qilgan?","Ma’rifat va yangi ta’limni","Faqat harbiy yurishlarni","Ko‘chmanchilikni","Savdoni taqiqlashni",0]},
+{g:10,t:"Turkiston muxtoriyati va milliy ozodlik harakatlari",period:"XX asr",date:"1917–1920-yillar",people:"Mustafa Cho‘qay, Munavvarqori va boshqa siyosiy arboblar",text:"1917-yilgi siyosiy o‘zgarishlar Turkistonda milliy davlatchilik masalasini kun tartibiga olib chiqdi. Qo‘qonda Turkiston muxtoriyati e’lon qilindi. Muxtoriyat qisqa muddat faoliyat yuritdi. Keyingi yillarda sovet hokimiyatiga qarshi turli qarshilik harakatlari yuz berdi.",dates:["1917-yil — Turkiston muxtoriyatining e’lon qilinishi","1918-yil — muxtoriyatning tugatilishi"],places:"Qo‘qon, Toshkent",quiz:["Turkiston muxtoriyati qayerda e’lon qilingan?","Qo‘qonda","Buxoroda","Xivada","Samarqandda",0]},
+{g:10,t:"O‘zbekiston SSR va sovet davri",period:"Sovet davri",date:"1924–1991-yillar",people:"O‘zbekiston SSR davlat va jamoat arboblari",text:"1924-yilda milliy-hududiy chegaralanish natijasida O‘zbekiston SSR tashkil etildi. Sovet davrida sanoat, transport, ta’lim va shaharsozlik rivojlandi. Shu bilan birga, majburiy kollektivlashtirish, siyosiy qatag‘onlar, paxta yakkahokimligi va Orol dengizi muammosi kabi og‘ir oqibatlar yuzaga keldi.",dates:["1924-yil — O‘zbekiston SSR tashkil topishi","1930-yil — poytaxt Toshkentga ko‘chirilishi","1991-yil — mustaqillik"],places:"Toshkent, Samarqand, Nukus",quiz:["O‘zbekiston SSR qachon tashkil topgan?","1924-yil","1917-yil","1945-yil","1991-yil",0]},
+{g:10,t:"Mustaqil O‘zbekiston",period:"Mustaqillik davri",date:"1991-yildan hozirgacha",people:"Islom Karimov, Shavkat Mirziyoyev",text:"1991-yil 31-avgustda O‘zbekiston davlat mustaqilligi e’lon qilindi. 1-sentabr Mustaqillik kuni sifatida belgilandi. Mustaqillik davrida davlat boshqaruvi, iqtisodiyot, ta’lim, madaniyat va xalqaro aloqalarda yangi bosqich boshlandi. O‘zbekiston xalqaro tashkilotlar bilan hamkorlikni rivojlantirdi.",dates:["1991-yil 31-avgust — davlat mustaqilligining e’lon qilinishi","1991-yil 1-sentabr — Mustaqillik kuni","1992-yil 2-mart — BMTga a’zo bo‘lish"],places:"Toshkent, Samarqand, butun O‘zbekiston",quiz:["O‘zbekiston mustaqilligi qachon e’lon qilingan?","1991-yil 31-avgust","1992-yil 1-sentabr","1989-yil 21-oktabr","1991-yil 1-yanvar",0]}
 ];
 
-let index=0, score=0, answered=false;
-
-function showQuestion(){
- const q=questions[index];
- document.getElementById("question").textContent=q.q;
- document.getElementById("progress").textContent=
-   `Savol ${index+1} / ${questions.length}`;
- document.getElementById("feedback").textContent="";
- document.getElementById("next").hidden=true;
- document.getElementById("options").innerHTML="";
- answered=false;
-
- q.a.forEach((answer,i)=>{
-  const b=document.createElement("button");
-  b.className="option";
-  b.textContent=answer;
-  b.onclick=()=>choose(i);
-  document.getElementById("options").appendChild(b);
+let grade="all";
+function filterGrade(g,b){
+ grade=g;
+ document.querySelectorAll(".filters button").forEach(x=>x.classList.remove("active"));
+ b.classList.add("active");
+ render();
+}
+function render(){
+ const s=document.getElementById("search").value.toLowerCase();
+ const list=data.filter(x=>(grade==="all"||String(x.g)===grade)&&
+ (x.t+" "+x.period+" "+x.people+" "+x.places).toLowerCase().includes(s));
+ document.getElementById("topics").innerHTML=list.map(x=>`
+ <div class="topic" onclick="openTopic(${data.indexOf(x)})">
+ <span class="tag">${x.g}-sinf</span>
+ <h3>${x.t}</h3>
+ <p class="muted">${x.period}</p>
+ <p class="date">${x.date}</p>
+ <p class="muted">📍 ${x.places}</p>
+ <button>Ma’lumotni ochish ➜</button>
+ </div>`).join("")||"<p>Mavzu topilmadi.</p>";
+}
+function openTopic(i){
+ const x=data[i];
+ document.getElementById("catalog").style.display="none";
+ document.getElementById("detail").style.display="block";
+ document.getElementById("detailContent").innerHTML=`
+ <span class="tag">${x.g}-sinf</span>
+ <h2>${x.t}</h2>
+ <p class="date">📅 ${x.date}</p>
+ <h3>📖 Tarixiy ma’lumot</h3>
+ <p>${x.text}</p>
+ <h3>📆 Muhim sanalar</h3>
+ <ul>${x.dates.map(d=>`<li>${d}</li>`).join("")}</ul>
+ <h3>👑 Tarixiy shaxslar</h3>
+ <p>${x.people}</p>
+ <h3>📍 Tarixiy joylar</h3>
+ <p>${x.places}</p>
+ <button onclick="startTopicQuiz(${i})">Ushbu mavzudan test ishlash</button>`;
+ window.scrollTo(0,0);
+}
+function goBack(){
+ document.getElementById("detail").style.display="none";
+ document.getElementById("catalog").style.display="block";
+}
+let qi=0,qs=0,qset=[];
+function startTopicQuiz(i){
+ qset=[data[i].quiz];
+ qi=0;qs=0;
+ showQuiz();
+ document.getElementById("quiz").scrollIntoView({behavior:"smooth"});
+}
+function startQuiz(){
+ qset=data.map(x=>x.quiz).sort(()=>Math.random()-.5).slice(0,10);
+ qi=0;qs=0;showQuiz();
+}
+function showQuiz(){
+ const el=document.getElementById("quiz");
+ if(qi>=qset.length){
+ el.innerHTML=`<h3>🏁 Test yakunlandi!</h3><h2>${qs} / ${qset.length} ball</h2><button onclick="startQuiz()">Yana test ishlash</button>`;
+ return;
+ }
+ const q=qset[qi];
+ el.innerHTML=`<p>Savol ${qi+1} / ${qset.length}</p>
+ <h3>${q[0]}</h3><div id="answers"></div><p id="feedback"></p>`;
+ q.slice(1,5).forEach((a,i)=>{
+ const b=document.createElement("button");
+ b.className="option";b.textContent=a;
+ b.onclick=()=>{
+ document.querySelectorAll(".option").forEach(v=>v.disabled=true);
+ if(i===q[5]){qs++;document.getElementById("feedback").textContent="✅ To‘g‘ri javob!";}
+ else document.getElementById("feedback").textContent="❌ To‘g‘ri javob: "+q[q[5]+1];
+ const n=document.createElement("button");
+ n.textContent=qi===qset.length-1?"Natijani ko‘rish":"Keyingi savol ➜";
+ n.onclick=()=>{qi++;showQuiz()};
+ el.appendChild(n);
+ };
+ document.getElementById("answers").appendChild(b);
  });
 }
-
-function choose(i){
- if(answered)return;
- answered=true;
- const q=questions[index];
- const buttons=document.querySelectorAll(".option");
- buttons.forEach(b=>b.disabled=true);
-
- if(i===q.c){
-  score++;
-  document.getElementById("feedback").textContent="✅ To‘g‘ri javob!";
- }else{
-  document.getElementById("feedback").textContent=
-   "❌ To‘g‘ri javob: "+q.a[q.c];
- }
- document.getElementById("score").textContent="🏆 Ball: "+score;
- document.getElementById("next").hidden=false;
-}
-
-function nextQuestion(){
- index++;
- if(index>=questions.length){
-  document.querySelector(".card:last-of-type").innerHTML=
-   `<h2>🏁 O‘yin tugadi!</h2>
-    <h1>${score} / ${questions.length}</h1>
-    <p>Natijangiz!</p>
-    <button onclick="location.reload()">Qayta o‘ynash</button>`;
-  return;
- }
- showQuestion();
-}
-showQuestion();
+render();
 </script>
 </body>
 </html>
