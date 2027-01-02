@@ -1,4 +1,5 @@
 
+
 const { Redis } = require("@upstash/redis");
 const { getLesson7, formatLesson7 } = require("./lessons7");
 const { handleGame } = require("./games");
@@ -10,6 +11,7 @@ const redis = new Redis({
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const API = `https://api.telegram.org/bot${BOT_TOKEN}`;
+const MINI_APP_URL = "https://arabboy-ai.vercel.app/app.html";
 
 const TOPICS = {
   "7-sinf": [
@@ -143,8 +145,15 @@ const TOPICS = {
   ]
 };
 
+// ASOSIY MENYU
 const MAIN_MENU = {
   keyboard: [
+    [
+      {
+        text: "🚀 ARABBOY AI Mini App",
+        web_app: { url: MINI_APP_URL }
+      }
+    ],
     ["🇺🇿 O‘zbekiston tarixi"],
     ["🗺 Tarixiy atlas", "🎮 O‘yinlar"],
     ["📅 Muhim sanalar", "👤 Tarixiy shaxslar"],
@@ -167,6 +176,7 @@ function gradeMenu() {
 function topicMenu(grade) {
   const topics = TOPICS[grade] || [];
   const keyboard = topics.map(topic => [topic]);
+
   keyboard.push(["⬅️ Sinflar ro‘yxati"]);
   keyboard.push(["🏠 Bosh menyu"]);
 
@@ -176,6 +186,7 @@ function topicMenu(grade) {
   };
 }
 
+// TELEGRAMGA XABAR YUBORISH
 async function send(chatId, text, replyMarkup) {
   const body = {
     chat_id: chatId,
@@ -216,6 +227,7 @@ async function sendLongText(chatId, text) {
   if (remaining) await send(chatId, remaining);
 }
 
+// SINFNI SAQLASH
 async function saveGrade(chatId, grade) {
   await redis.set(`arabboy_grade:${chatId}`, grade);
 }
@@ -224,7 +236,13 @@ async function getGrade(chatId) {
   return await redis.get(`arabboy_grade:${chatId}`);
 }
 
+// TEST BOSHLASH
 async function startQuiz(chatId, lesson) {
+  if (!lesson.tests || !lesson.tests.length) {
+    await send(chatId, "⚠️ Bu mavzu uchun test savollari topilmadi.", MAIN_MENU);
+    return;
+  }
+
   await redis.set(`lesson7quiz:${chatId}`, {
     title: lesson.title,
     questions: lesson.tests,
@@ -232,7 +250,11 @@ async function startQuiz(chatId, lesson) {
     score: 0
   });
 
-  await send(chatId, `📝 ${lesson.title}\n\nTest boshlandi!\n15 ta savolga javob bering.`);
+  await send(
+    chatId,
+    `📝 ${lesson.title}\n\nTest boshlandi!\n${lesson.tests.length} ta savolga javob bering.`
+  );
+
   await showQuestion(chatId);
 }
 
@@ -255,11 +277,13 @@ async function showQuestion(chatId) {
       `🏁 TEST YAKUNLANDI!\n\n📚 Mavzu: ${quiz.title}\n✅ To‘g‘ri javoblar: ${score}/${total}\n📊 Natija: ${Math.round(score / total * 100)}%\n\nBarakalla!`,
       MAIN_MENU
     );
+
     return;
   }
 
   const question = quiz.questions[quiz.index];
   const buttons = question.a.map(answer => [answer]);
+
   buttons.push(["🏠 Bosh menyu"]);
 
   await send(
@@ -274,9 +298,11 @@ async function showQuestion(chatId) {
 
 async function answerQuiz(chatId, answer) {
   const quiz = await redis.get(`lesson7quiz:${chatId}`);
+
   if (!quiz) return false;
 
   const question = quiz.questions[quiz.index];
+
   if (!question) return false;
 
   const selected = question.a.indexOf(answer);
@@ -297,17 +323,24 @@ async function answerQuiz(chatId, answer) {
   }
 
   quiz.index += 1;
+
   await redis.set(`lesson7quiz:${chatId}`, quiz);
   await showQuestion(chatId);
 
   return true;
 }
 
+// DARSNI OCHISH
 async function openLesson(chatId, title) {
   const grade = await getGrade(chatId);
 
   if (!grade || !TOPICS[grade]) {
     await send(chatId, "Avval sinfni tanlang.", gradeMenu());
+    return;
+  }
+
+  if (!TOPICS[grade].includes(title)) {
+    await send(chatId, "Bunday mavzu topilmadi.", topicMenu(grade));
     return;
   }
 
@@ -342,25 +375,97 @@ async function openLesson(chatId, title) {
   }
 }
 
+// MINI APP'DAN KELGAN MA'LUMOTNI QABUL QILISH
+async function onWebAppData(message) {
+  const chatId = message.chat.id;
+
+  try {
+    const rawData = message.web_app_data?.data;
+
+    if (!rawData) {
+      await send(chatId, "⚠️ Mini App ma’lumoti bo‘sh.", MAIN_MENU);
+      return;
+    }
+
+    const data = JSON.parse(rawData);
+    const grade = data.grade;
+    const title = data.title;
+
+    if (!TOPICS[grade] || !TOPICS[grade].includes(title)) {
+      await send(
+        chatId,
+        "⚠️ Sinf yoki mavzu noto‘g‘ri tanlangan.",
+        MAIN_MENU
+      );
+      return;
+    }
+
+    await saveGrade(chatId, grade);
+
+    if (data.action === "open_lesson") {
+      await openLesson(chatId, title);
+      return;
+    }
+
+    if (data.action === "start_test") {
+      await redis.set(`arabboy_current_lesson:${chatId}`, title);
+
+      try {
+        const lesson = await getLesson7(title, grade, redis);
+        await startQuiz(chatId, lesson);
+      } catch (error) {
+        console.error("Mini App test xatosi:", error);
+
+        await send(
+          chatId,
+          "⚠️ Testni tayyorlashda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.",
+          MAIN_MENU
+        );
+      }
+
+      return;
+    }
+
+    await send(chatId, "Mini App buyrug‘i tanilmadi.", MAIN_MENU);
+
+  } catch (error) {
+    console.error("Mini App ma'lumot xatosi:", error);
+
+    await send(
+      chatId,
+      "⚠️ Mini App ma’lumotini qayta ishlashda xatolik yuz berdi.",
+      MAIN_MENU
+    );
+  }
+}
+
+// ODDIY TELEGRAM XABARLARI
 async function onMessage(message) {
   if (!message || !message.chat || !message.text) return;
 
   const chatId = message.chat.id;
   const text = message.text.trim();
 
-  // Test jarayoni
-  if (text !== "🏠 Bosh menyu") {
+  // TEST JAVOBLARINI TEKSHIRISH
+  if (text !== "🏠 Bosh menyu" && text !== "/start") {
     const answered = await answerQuiz(chatId, text);
+
     if (answered) return;
   }
 
-  if (text === "/start" || text === "🏠 Bosh menyu" || text === "⬅️ Bosh menyu") {
+  if (
+    text === "/start" ||
+    text === "🏠 Bosh menyu" ||
+    text === "⬅️ Bosh menyu"
+  ) {
     await redis.del(`lesson7quiz:${chatId}`);
+
     await send(
       chatId,
-      "🚀 ARABBOY AI tarix botiga xush kelibsiz!\n\n🇺🇿 O‘zbekiston tarixi bo‘yicha 7–10-sinflar darslari, tarixiy sanalar, shaxslar va testlar.",
+      "🚀 ARABBOY AI tarix botiga xush kelibsiz!\n\n🇺🇿 O‘zbekiston tarixi bo‘yicha 7–10-sinflar darslari, tarixiy sanalar, shaxslar va testlar.\n\nMini App orqali barcha bo‘limlardan foydalanishingiz mumkin!",
       MAIN_MENU
     );
+
     return;
   }
 
@@ -371,11 +476,13 @@ async function onMessage(message) {
 
   if (TOPICS[text]) {
     await saveGrade(chatId, text);
+
     await send(
       chatId,
       `📚 ${text}\n\nO‘rganmoqchi bo‘lgan mavzuni tanlang:`,
       topicMenu(text)
     );
+
     return;
   }
 
@@ -386,11 +493,13 @@ async function onMessage(message) {
 
   if (text === "📚 Boshqa mavzu") {
     const grade = await getGrade(chatId);
+
     if (grade && TOPICS[grade]) {
       await send(chatId, "Mavzuni tanlang:", topicMenu(grade));
     } else {
       await send(chatId, "Sinfni tanlang:", gradeMenu());
     }
+
     return;
   }
 
@@ -407,8 +516,14 @@ async function onMessage(message) {
       const lesson = await getLesson7(title, grade, redis);
       await startQuiz(chatId, lesson);
     } catch (error) {
-      await send(chatId, "Testni ochishda xatolik yuz berdi. Darsni qayta tanlang.");
+      console.error("Test xatosi:", error);
+
+      await send(
+        chatId,
+        "Testni ochishda xatolik yuz berdi. Darsni qayta tanlang."
+      );
     }
+
     return;
   }
 
@@ -418,6 +533,7 @@ async function onMessage(message) {
       "🗺 TARIXIY ATLAS\n\nTarixiy atlas sahifasi:\nhttps://arabboy-ai.vercel.app/atlas.html",
       MAIN_MENU
     );
+
     return;
   }
 
@@ -443,6 +559,7 @@ async function onMessage(message) {
       "• 1991-yil 31-avgust — O‘zbekiston davlat mustaqilligi e’lon qilindi.",
       MAIN_MENU
     );
+
     return;
   }
 
@@ -462,6 +579,7 @@ async function onMessage(message) {
       "• Munavvarqori Abdurashidxonov — ma’rifatparvar.",
       MAIN_MENU
     );
+
     return;
   }
 
@@ -473,10 +591,11 @@ async function onMessage(message) {
       "2. 7–10-sinflardan birini tanlang.\n" +
       "3. Kerakli mavzuni bosing.\n" +
       "4. Bot batafsil dars tayyorlaydi.\n" +
-      "5. Darsdan keyin 15 ta testni ishlashingiz mumkin.\n\n" +
-      "Har bir mavzu birinchi ochilganda yaratiladi va keyingi safar saqlangan dars ochiladi.",
+      "5. Darsdan keyin test ishlashingiz mumkin.\n\n" +
+      "Mini App orqali ham dars va atlas bo‘limlaridan foydalanishingiz mumkin.",
       MAIN_MENU
     );
+
     return;
   }
 
@@ -489,12 +608,18 @@ async function onMessage(message) {
       }
     } catch (error) {
       console.error("O‘yin xatosi:", error);
-      await send(chatId, "🎮 O‘yinlar bo‘limini ochishda xatolik yuz berdi.", MAIN_MENU);
+
+      await send(
+        chatId,
+        "🎮 O‘yinlar bo‘limini ochishda xatolik yuz berdi.",
+        MAIN_MENU
+      );
     }
+
     return;
   }
 
-  // Mavzu tanlanganini tekshirish
+  // MAVZU TANLANGANINI TEKSHIRISH
   const grade = await getGrade(chatId);
 
   if (grade && TOPICS[grade] && TOPICS[grade].includes(text)) {
@@ -509,6 +634,7 @@ async function onMessage(message) {
   );
 }
 
+// VERCEL WEBHOOK
 module.exports = async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).send("ARABBOY AI webhook ishlayapti.");
@@ -522,12 +648,18 @@ module.exports = async function handler(req, res) {
     const update = req.body;
 
     if (update && update.message) {
-      await onMessage(update.message);
+      if (update.message.web_app_data) {
+        await onWebAppData(update.message);
+      } else {
+        await onMessage(update.message);
+      }
     }
 
     return res.status(200).json({ ok: true });
+
   } catch (error) {
     console.error("Webhook xatosi:", error);
+
     return res.status(200).json({ ok: true });
   }
 };
