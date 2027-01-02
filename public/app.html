@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ARABBOY AI — Mini App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#081326;--panel:#132540;--panel2:#1b3454;--gold:#ffd34f;--cyan:#32d5e8;--text:#f4f7ff;--muted:#a8b8d0}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(160deg,#081326,#102849);color:var(--text);font-family:Arial,sans-serif;min-height:100vh}
+header{padding:25px 18px 20px;background:linear-gradient(135deg,#132c4d,#09172b);border-bottom:1px solid #29466b}
+.logo{font-size:24px;font-weight:900;color:var(--gold);letter-spacing:1px}
+.sub{font-size:11px;color:var(--cyan);margin-top:5px;letter-spacing:2px}
+.profile{display:flex;align-items:center;gap:12px;margin-top:22px}
+.avatar{width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#ffd34f,#f39b25);display:grid;place-items:center;color:#17243a;font-size:25px}
+.profile small{color:var(--muted)}
+main{padding:18px 15px 95px;max-width:650px;margin:auto}
+.welcome{background:linear-gradient(120deg,#1d4168,#142b49);padding:20px;border-radius:20px;border:1px solid #34577e;margin-bottom:20px}
+.welcome h2{margin:0 0 8px;font-size:21px}
+.welcome p{color:#c5d5e9;font-size:13px;line-height:1.5;margin:0}
+.section-title{font-size:17px;font-weight:800;margin:22px 0 13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{background:linear-gradient(145deg,#1b3658,#11233d);border:1px solid #2b496d;border-radius:17px;padding:17px 14px;min-height:112px;cursor:pointer}
+.tile:active,.grade:active{transform:scale(.97)}
+.tile .emoji{font-size:27px}
+.tile b{display:block;margin-top:10px;font-size:14px}
+.tile small{display:block;color:var(--muted);margin-top:5px;font-size:11px}
+.grade{background:#172e4d;border:1px solid #345577;border-radius:14px;padding:16px;text-align:center;font-weight:bold;color:white;cursor:pointer}
+.grade span{display:block;font-size:25px;margin-bottom:7px;color:var(--gold)}
+.list{display:grid;gap:9px}
+.topic{padding:14px;background:#142944;border:1px solid #294769;border-radius:12px;cursor:pointer;font-size:13px;line-height:1.4}
+.topic:active{background:#24476c}
+.back{border:0;background:#213e60;color:white;border-radius:10px;padding:11px 15px;margin-bottom:16px;cursor:pointer}
+button{font-family:inherit}
+.hidden{display:none!important}
+.info{color:var(--muted);font-size:13px;line-height:1.6}
+.big-icon{font-size:48px;text-align:center;margin:25px 0}
+.primary{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(90deg,#ffd34f,#f5a62b);font-weight:900;color:#17243a;font-size:15px;margin-top:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#0c1c31;border-top:1px solid #29415e;display:flex;justify-content:space-around;padding:10px 4px calc(10px + env(safe-area-inset-bottom));z-index:10}
+nav button{border:0;background:none;color:#a9bbd2;font-size:10px;display:grid;gap:4px;justify-items:center;cursor:pointer}
+nav button span{font-size:21px}
+nav button.active{color:var(--gold)}
+.progress{height:7px;background:#30435b;border-radius:9px;margin-top:10px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--cyan)}
+input{width:100%;padding:13px;background:#142944;color:white;border:1px solid #365476;border-radius:12px;margin-bottom:13px;outline:none}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">🚀 ARABBOY AI</div>
+ <div class="sub">SUN’IY INTELLEKT • TARIX • BILIM</div>
+ <div class="profile">
+  <div class="avatar">🎓</div>
+  <div><b id="userName">Bilimdon o‘quvchi</b><br><small>Tarix olamiga xush kelibsiz!</small></div>
+ </div>
+</header>
+
+<main>
+<section id="home">
+ <div class="welcome">
+  <h2>Assalomu alaykum! 👋</h2>
+  <p>ARABBOY AI bilan O‘zbekiston tarixini o‘rganing, bilimlaringizni sinang va tarixiy sayohatga chiqing!</p>
+ </div>
+ <div class="section-title">⚡ Asosiy bo‘limlar</div>
+ <div class="grid">
+  <div class="tile" onclick="showGrades()"><div class="emoji">📚</div><b>Tarix darslari</b><small>7–10-sinf • 118 mavzu</small></div>
+  <div class="tile" onclick="openAtlas()"><div class="emoji">🗺️</div><b>Tarixiy atlas</b><small>Tarixiy xaritalar</small></div>
+  <div class="tile" onclick="showQuiz()"><div class="emoji">🧠</div><b>Bilimlar sinovi</b><small>Testlar va savollar</small></div>
+  <div class="tile" onclick="showPage('ranking')"><div class="emoji">🏆</div><b>Reyting</b><small>Bilimdonlar jadvali</small></div>
+  <div class="tile" onclick="showPage('profile')"><div class="emoji">👤</div><b>Mening kabinetim</b><small>Shaxsiy natijalar</small></div>
+  <div class="tile" onclick="showPage('help')"><div class="emoji">💡</div><b>Yordam</b><small>Ilovadan foydalanish</small></div>
+ </div>
+ <div class="section-title">📊 O‘quv platformasi</div>
+ <div class="welcome"><b>118 ta tarix mavzusi</b><div class="progress"><div style="width:100%"></div></div><p style="margin-top:9px">7–10-sinflar uchun tarixiy bilimlar olami.</p></div>
+</section>
+
+<section id="grades" class="hidden">
+ <button class="back" onclick="showPage('home')">← Bosh sahifa</button>
+ <div class="section-title">📚 Sinfni tanlang</div>
+ <div class="grid">
+  <div class="grade" onclick="showTopics('7-sinf')"><span>7</span>7-sinf</div>
+  <div class="grade" onclick="showTopics('8-sinf')"><span>8</span>8-sinf</div>
+  <div class="grade" onclick="showTopics('9-sinf')"><span>9</span>9-sinf</div>
+  <div class="grade" onclick="showTopics('10-sinf')"><span>10</span>10-sinf</div>
+ </div>
+</section>
+
+<section id="topics" class="hidden">
+ <button class="back" onclick="showPage('grades')">← Sinflar</button>
+ <div class="section-title" id="gradeTitle">Mavzular</div>
+ <input id="search" placeholder="🔎 Mavzuni qidirish..." oninput="filterTopics()">
+ <div class="list" id="topicList"></div>
+</section>
+
+<section id="lesson" class="hidden">
+ <button class="back" onclick="showPage('topics')">← Mavzular</button>
+ <div class="welcome"><div style="color:var(--cyan);font-size:12px">TARIXIY DARS</div><h2 id="lessonTitle"></h2><p id="lessonInfo">Darsni Telegram bot orqali ochishingiz mumkin.</p></div>
+ <button class="primary" onclick="sendLesson()">📖 Botda darsni ochish</button>
+ <button class="primary" style="background:var(--cyan)" onclick="sendTest()">📝 Testni boshlash</button>
+ <p class="info">Dars va testlar mavjud Telegram bot orqali tayyorlanadi.</p>
+</section>
+
+<section id="ranking" class="hidden">
+ <button class="back" onclick="showPage('home')">← Bosh sahifa</button>
+ <div class="big-icon">🏆</div>
+ <h2 style="text-align:center">Bilimdonlar reytingi</h2>
+ <p class="info" style="text-align:center">O‘quvchilar reytingini ko‘rsatish uchun natijalarni saqlaydigan umumiy tizimni ulash kerak. Bu keyingi bosqichda qo‘shiladi.</p>
+</section>
+
+<section id="profile" class="hidden">
+ <button class="back" onclick="showPage('home')">← Bosh sahifa</button>
+ <div class="big-icon">👤</div>
+ <h2 style="text-align:center">Mening kabinetim</h2>
+ <div class="welcome"><p>Ism: <b id="profileName">O‘quvchi</b></p><p>Platforma: ARABBOY AI</p><p>O‘tilgan darslar: keyingi bosqichda hisoblanadi.</p></div>
+</section>
+
+<section id="help" class="hidden">
+ <button class="back" onclick="showPage('home')">← Bosh sahifa</button>
+ <div class="big-icon">💡</div>
+ <h2>Yordam</h2>
+ <p class="info">1. Tarix darslari bo‘limidan sinfni tanlang.<br>2. Kerakli mavzuni tanlang.<br>3. Botda darsni oching.<br>4. Darsdan so‘ng testni ishlang.<br>5. Tarixiy atlas orqali xaritalarni ko‘ring.</p>
+</section>
+
+<section id="quiz" class="hidden">
+ <button class="back" onclick="showPage('home')">← Bosh sahifa</button>
+ <div class="big-icon">🧠</div>
+ <h2>Bilimlar sinovi</h2>
+ <p class="info">Testni tanlagan darsingizdan boshlash uchun avval sinf va mavzuni tanlang.</p>
+ <button class="primary" onclick="showGrades()">📚 Mavzu tanlash</button>
+</section>
+</main>
+
+<nav>
+ <button class="active" onclick="showPage('home',this)"><span>🏠</span>Bosh sahifa</button>
+ <button onclick="showGrades(this)"><span>📚</span>Darslar</button>
+ <button onclick="openAtlas(this)"><span>🗺️</span>Atlas</button>
+ <button onclick="showPage('quiz',this)"><span>🧠</span>Test</button>
+ <button onclick="showPage('profile',this)"><span>👤</span>Kabinet</button>
+</nav>
+
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();tg.setHeaderColor('#081326');tg.setBackgroundColor('#081326');}
+const user=tg?.initDataUnsafe?.user;
+if(user){
+ const name=[user.first_name,user.last_name].filter(Boolean).join(' ');
+ document.getElementById('userName').textContent=name||'O‘quvchi';
+ document.getElementById('profileName').textContent=name||'O‘quvchi';
+}
+const topics={
+"7-sinf":["Ajdodlarimizning ma’naviy qadriyatlari","IV–VII asrlarda Xorazm","Xioniylar va kidariylar","Eftaliylar davlati","Turk xoqonligi","G‘arbiy Turk xoqonligi","Mahalliy hokimliklar","Turon xalqlarining harbiy san’ati","Turon xalqlarining madaniy hayoti","Arab xalifaligi va Movarounnahr","Qarluqlar va o‘g‘uzlar","Somoniylar davlati","Somoniylar davrida iqtisodiy hayot","G‘aznaviylar davlati","Qoraxoniylar davlati","Saljuqiylar davlati","Xorazmshohlar davlati","O‘zbek xalqining shakllanishi","Islom dinining yoyilishi","IX–XII asrlarda ilm-fan","Muhammad al-Xorazmiy","Ahmad Farg‘oniy","Abu Nasr Forobiy","Abu Rayhon Beruniy","Abu Ali ibn Sino"],
+"8-sinf":["XIII asr boshlarida Xorazm","Xorazm va Mo‘g‘ullar munosabati","Muhammad Xorazmshoh va mamlakat mudofaasi","Jaloliddin Manguberdi","Jaloliddin Manguberdi davlatni tiklash yo‘lida","Chig‘atoy ulusining tashkil topishi","Chig‘atoy ulusida ijtimoiy-iqtisodiy hayot","XIII–XIV asrlarda ilm-fan","XIV asr o‘rtalarida Turon","Amir Temur — Movarounnahr hukmdori","Amir Temur markazlashgan davlat tuzishi","Amir Temur davlat chegaralari","Amir Temurning tashqi siyosati","Amir Temur qo‘shini","Amir Temur davlat boshqaruvi","Amir Temurning jahon tarixidagi o‘rni","Temuriylar davrida bunyodkorlik","Temuriylar davrida Movarounnahr va Xuroson","Mirzo Ulug‘bek","Sulton Husayn Boyqaro","Temuriylar davrida iqtisodiy munosabatlar","Ikkinchi Renessans asoschilari","Temuriylar me’morchiligi","Xattotlik va miniatyura","Temuriylar hunarmandchiligi","Alisher Navoiy"],
+"9-sinf":["Qipchoq dashti va Movarounnahr","Shayboniylar hukmronligining o‘rnatilishi","Shayboniylar davlat boshqaruvi","Shayboniylar davrida ijtimoiy-iqtisodiy hayot","Shayboniylar davrida savdo","Shayboniylar davrida madaniyat","Shayboniylar me’morchiligi","Shayboniylarning tashqi siyosati","Ashtarxoniylar hukmronligi","Ashtarxoniylar boshqaruvi va tashqi siyosati","Ashtarxoniylar davrida iqtisodiy hayot","Ashtarxoniylar davrida ta’lim va me’morchilik","Mang‘itlar boshqaruvi","Mang‘itlar davrida iqtisodiy hayot","Mang‘itlar davrida madaniyat","Xiva xonligining tashkil topishi","Xiva xonligining tashqi siyosati","Qo‘ng‘irotlar davrida Xiva","Xiva me’morchiligi","Qoraqalpoqlar tarixi","Qoraqalpoqlarning qo‘shni xalqlar bilan aloqalari","Qoraqalpoqlarning turmush tarzi","Qoraqalpoqlarning madaniyati","Qoraqalpoqlarning milliy kiyimlari","Qo‘qon xonligida Minglar sulolasi","Qo‘qon xonligida davlat boshqaruvi","Qo‘qon xonligida iqtisodiy hayot","Qo‘qon xonligida kiyinish madaniyati","Qo‘qon xonligida savdo va soliq","Qo‘qon xonligida ta’lim va madaniyat","Qo‘qon adabiy muhiti","Qo‘qon xonligining tashqi siyosati","O‘zbek davlatlarining harbiy salohiyati","Uch xonlikka bo‘linish va uning oqibatlari","O‘zbek davlatlari tarixiga oid manbalar"],
+"10-sinf":["Rossiya imperiyasining O‘rta Osiyoni bosib olishi","Turkiston general-gubernatorligi","Buxoro va Xivaning Rossiya protektoratiga aylanishi","Turkistonda mustamlaka boshqaruvi","Milliy ozodlik harakatlari","Birinchi jahon urushi va Turkiston","1916-yilgi qo‘zg‘olon","Buxoro amirligi XIX asr oxiri – XX asr boshida","Xiva xonligi XIX asr oxiri – XX asr boshida","Qoraqalpoq madaniyati","Jadidchilik harakati","Jadid namoyandalari","Turkistonda ilm-fan va madaniyat","1917-yilgi siyosiy voqealar","Yosh buxoroliklar harakati","Xiva xonligining tugatilishi","Turkiston muxtoriyati","Sovet hokimiyatining o‘rnatilishi","Qurolli qarshilik harakati","O‘rta Osiyoda milliy-hududiy chegaralanish","O‘zbekiston SSR tashkil topishi","Sovet islohotlari va sanoatlashtirish","Sovet madaniy siyosati","Qatag‘on siyosati","O‘zbekiston Ikkinchi jahon urushi yillarida","O‘zbekistonlik jangchilarning jasorati","General Sobir Rahimov","Urush yillarida ilm-fan va madaniyat","Urushdan keyingi iqtisodiyot","O‘zbekiston 1980–1990-yillarda","Sharof Rashidov","Mustaqillik sari intilishning kuchayishi"]
+};
+let currentGrade='7-sinf',currentTopic='';
+function showPage(id,btn){
+ document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+ document.getElementById(id).classList.remove('hidden');
+ if(btn){document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}
+ window.scrollTo(0,0);
+}
+function showGrades(){showPage('grades');}
+function showTopics(grade){
+ currentGrade=grade;
+ document.getElementById('gradeTitle').textContent='📚 '+grade+' mavzulari';
+ document.getElementById('search').value='';
+ renderTopics(topics[grade]||[]);
+ showPage('topics');
+}
+function renderTopics(arr){
+ const list=document.getElementById('topicList');list.innerHTML='';
+ arr.forEach((t,i)=>{
+  const d=document.createElement('div');d.className='topic';
+  d.textContent=(i+1)+'. '+t;
+  d.onclick=()=>openLessonPage(t);
+  list.appendChild(d);
+ });
+}
+function filterTopics(){
+ const q=document.getElementById('search').value.toLowerCase();
+ renderTopics((topics[currentGrade]||[]).filter(t=>t.toLowerCase().includes(q)));
+}
+function openLessonPage(title){
+ currentTopic=title;
+ document.getElementById('lessonTitle').textContent=title;
+ showPage('lesson');
+}
+function sendLesson(){
+ if(tg){tg.sendData(JSON.stringify({action:'open_lesson',grade:currentGrade,title:currentTopic}));}
+ else location.href='https://t.me/';
+}
+function sendTest(){
+ if(tg){tg.sendData(JSON.stringify({action:'start_test',grade:currentGrade,title:currentTopic}));}
+ else alert('Test uchun Telegram botini oching.');
+}
+function openAtlas(){
+ location.href='https://arabboy-ai.vercel.app/atlas.html';
+}
+function showQuiz(){showPage('quiz');}
+</script>
+</body>
+</html>
