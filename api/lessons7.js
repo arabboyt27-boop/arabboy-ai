@@ -3,7 +3,7 @@
 
 // ARABBOY AI — GROQ orqali 7–10-sinflar uchun tarix darslari
 
-const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
 function cleanJson(text) {
   let result = String(text || "").trim();
