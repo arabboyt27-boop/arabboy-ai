@@ -1,4 +1,5 @@
 
+
 const BANK = {
   '📝 Test': [
     ['Amir Temur qachon tug‘ilgan?', ['1336-yil', '1405-yil', '1220-yil', '1501-yil'], 0],
@@ -65,6 +66,42 @@ const LEVELS = {
 
 const STOP = '🔚 O‘yinni tugatish';
 
+function parseState(value) {
+  if (!value) return null;
+
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  return value;
+}
+
+async function saveState(redis, key, state) {
+  await redis.set(key, JSON.stringify(state));
+}
+
+function menuKeyboard() {
+  return [
+    ['📝 Test', '🧠 Zakovat'],
+    ['🔗 Moslashtirish', '🔍 Kimligini top'],
+    ['🗺 Xarita', '⚡ Tezkor savol'],
+    ['🧩 Mantiqiy boshqotirma'],
+    ['⬅️ Bosh menyu']
+  ];
+}
+
+function levelKeyboard() {
+  return [
+    ['🟢 Oson', '🟡 O‘rta'],
+    ['🔴 Qiyin'],
+    [STOP]
+  ];
+}
+
 function questionMessage(state, result = '') {
   const q = state.questions[state.index];
 
@@ -75,19 +112,31 @@ function questionMessage(state, result = '') {
       `${state.level}\n` +
       `Savol ${state.index + 1}/${state.questions.length}\n\n` +
       `${q[0]}`,
-    keyboard: [q[1], [STOP]]
+
+    keyboard: [
+      q[1],
+      [STOP]
+    ]
   };
 }
 
 async function handleGame(chatId, userText, redis) {
+  if (!redis) {
+    throw new Error("Redis ulanmagan.");
+  }
+
   const key = `game:${chatId}`;
-  let state = await redis.get(key);
+
+  let state = parseState(
+    await redis.get(key)
+  );
 
   if (userText === STOP) {
     await redis.del(key);
+
     return {
       answer: '🛑 O‘yin yakunlandi!',
-      keyboard: [['🎮 O‘yinlar', '⬅️ Bosh menyu']]
+      keyboard: menuKeyboard()
     };
   }
 
@@ -98,15 +147,11 @@ async function handleGame(chatId, userText, redis) {
       score: 0
     };
 
-    await redis.set(key, state);
+    await saveState(redis, key, state);
 
     return {
       answer: `🎮 ${userText}\n\nQiyinlik darajasini tanlang:`,
-      keyboard: [
-        ['🟢 Oson', '🟡 O‘rta'],
-        ['🔴 Qiyin'],
-        [STOP]
-      ]
+      keyboard: levelKeyboard()
     };
   }
 
@@ -116,29 +161,35 @@ async function handleGame(chatId, userText, redis) {
     if (!LEVELS[userText]) {
       return {
         answer: 'Iltimos, qiyinlik darajasini tanlang.',
-        keyboard: [
-          ['🟢 Oson', '🟡 O‘rta'],
-          ['🔴 Qiyin'],
-          [STOP]
-        ]
+        keyboard: levelKeyboard()
       };
     }
 
     state.level = userText;
-    state.questions = BANK[state.type].slice(0, LEVELS[userText]);
+    state.questions = BANK[state.type].slice(
+      0,
+      LEVELS[userText]
+    );
+
     state.index = 0;
     state.score = 0;
     state.stage = 'playing';
 
-    await redis.set(key, state);
+    await saveState(redis, key, state);
+
     return questionMessage(state);
   }
 
-  if (state.stage !== 'playing' || !state.questions[state.index]) {
+  if (
+    state.stage !== 'playing' ||
+    !Array.isArray(state.questions) ||
+    !state.questions[state.index]
+  ) {
     await redis.del(key);
+
     return {
       answer: 'O‘yin holati yangilandi. Qaytadan boshlang.',
-      keyboard: [['🎮 O‘yinlar', '⬅️ Bosh menyu']]
+      keyboard: menuKeyboard()
     };
   }
 
@@ -148,13 +199,18 @@ async function handleGame(chatId, userText, redis) {
   if (selected === -1) {
     return {
       answer: 'Javob variantlaridan birini tanlang.',
-      keyboard: [q[1], [STOP]]
+      keyboard: [
+        q[1],
+        [STOP]
+      ]
     };
   }
 
   const correct = selected === q[2];
 
-  if (correct) state.score++;
+  if (correct) {
+    state.score++;
+  }
 
   const result = correct
     ? '✅ To‘g‘ri javob!'
@@ -174,20 +230,16 @@ async function handleGame(chatId, userText, redis) {
         `${state.score === state.questions.length
           ? 'Ajoyib! Mukammal natija! 🥇'
           : 'Yana urinib ko‘ring! 💪'}`,
-      keyboard: [
-        ['📝 Test', '🧠 Zakovat'],
-        ['🔗 Moslashtirish', '🔍 Kimligini top'],
-        ['🗺 Xarita', '⚡ Tezkor savol'],
-        ['🧩 Mantiqiy boshqotirma'],
-        ['⬅️ Bosh menyu']
-      ]
+
+      keyboard: menuKeyboard()
     };
   }
 
-  await redis.set(key, state);
+  await saveState(redis, key, state);
+
   return questionMessage(state, result);
 }
 
-module.exports = { handleGame };
-
-
+module.exports = {
+  handleGame
+};
