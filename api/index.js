@@ -1,6 +1,8 @@
 
+
 const { Redis } = require('@upstash/redis');
 const { handleGame } = require('./games');
+const { getLesson7, formatLesson7 } = require('./lessons7');
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
@@ -51,6 +53,7 @@ const TOPICS = {
     'Abu Rayhon Beruniy',
     'Abu Ali ibn Sino'
   ],
+
   '8-sinf': [
     'XIII asr boshlarida Xorazm',
     'Xorazm va Mo‘g‘ullar munosabati',
@@ -79,6 +82,7 @@ const TOPICS = {
     'Temuriylar hunarmandchiligi',
     'Alisher Navoiy'
   ],
+
   '9-sinf': [
     'Qipchoq dashti va Movarounnahr',
     'Shayboniylar hukmronligining o‘rnatilishi',
@@ -116,6 +120,7 @@ const TOPICS = {
     'Uch xonlikka bo‘linish va uning oqibatlari',
     'O‘zbek davlatlari tarixiga oid manbalar'
   ],
+
   '10-sinf': [
     'Rossiya imperiyasining O‘rta Osiyoni bosib olishi',
     'Turkiston general-gubernatorligi',
@@ -182,6 +187,7 @@ async function telegram(method, data) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
+
   return response.json();
 }
 
@@ -206,6 +212,8 @@ async function onMessage(msg) {
 
   if (text === '/start' || text === '⬅️ Bosh menyu') {
     await redis.del(`game:${chatId}`);
+    await redis.del(`lesson7quiz:${chatId}`);
+
     return send(
       chatId,
       '🚀 ARABBOY AI tarix botiga xush kelibsiz!\n\nO‘zbekiston tarixini o‘rganing, xaritani ko‘ring va bilimingizni sinang.',
@@ -213,8 +221,109 @@ async function onMessage(msg) {
     );
   }
 
+  // 7-sinf darsini ochish
+  const lesson7 = getLesson7(text);
+
+  if (lesson7) {
+    await redis.set(`lesson7:${chatId}`, text);
+    await redis.del(`lesson7quiz:${chatId}`);
+
+    return send(chatId, formatLesson7(lesson7), [
+      ['📝 Testni boshlash'],
+      ['📚 Sinflar ro‘yxati', '⬅️ Bosh menyu']
+    ]);
+  }
+
+  // 7-sinf testini boshlash
+  if (text === '📝 Testni boshlash') {
+    const title = await redis.get(`lesson7:${chatId}`);
+    const lesson = title ? getLesson7(title) : null;
+
+    if (!lesson) {
+      return send(chatId, 'Avval 7-sinf darsini tanlang.', MAIN_MENU);
+    }
+
+    const state = {
+      index: 0,
+      score: 0,
+      title
+    };
+
+    await redis.set(`lesson7quiz:${chatId}`, state);
+
+    const q = lesson.tests[0];
+
+    return send(
+      chatId,
+      `📝 TEST 1/${lesson.tests.length}\n\n${q.q}`,
+      [...q.a.map(answer => [answer]), ['❌ Testni to‘xtatish']]
+    );
+  }
+
+  // Testni to‘xtatish
+  if (text === '❌ Testni to‘xtatish') {
+    await redis.del(`lesson7quiz:${chatId}`);
+    return send(chatId, 'Test to‘xtatildi.', MAIN_MENU);
+  }
+
+  // Test javoblarini tekshirish
+  const quiz = await redis.get(`lesson7quiz:${chatId}`);
+
+  if (quiz) {
+    const lesson = getLesson7(quiz.title);
+
+    if (!lesson) {
+      await redis.del(`lesson7quiz:${chatId}`);
+      return send(chatId, 'Dars topilmadi. Qaytadan mavzu tanlang.', MAIN_MENU);
+    }
+
+    const q = lesson.tests[quiz.index];
+
+    if (!q) {
+      await redis.del(`lesson7quiz:${chatId}`);
+      return send(chatId, 'Test yakunlandi.', MAIN_MENU);
+    }
+
+    if (!q.a.includes(text)) {
+      return send(
+        chatId,
+        'Javobni quyidagi variantlardan tanlang:',
+        [...q.a.map(answer => [answer]), ['❌ Testni to‘xtatish']]
+      );
+    }
+
+    if (q.a.indexOf(text) === q.c) {
+      quiz.score++;
+    }
+
+    quiz.index++;
+
+    if (quiz.index >= lesson.tests.length) {
+      await redis.del(`lesson7quiz:${chatId}`);
+
+      return send(
+        chatId,
+        `🏆 TEST YAKUNLANDI!\n\nTo‘g‘ri javoblar: ${quiz.score}/${lesson.tests.length}\nNatija: ${Math.round(quiz.score / lesson.tests.length * 100)}%`,
+        MAIN_MENU
+      );
+    }
+
+    await redis.set(`lesson7quiz:${chatId}`, quiz);
+
+    const next = lesson.tests[quiz.index];
+
+    return send(
+      chatId,
+      `📝 TEST ${quiz.index + 1}/${lesson.tests.length}\n\n${next.q}`,
+      [...next.a.map(answer => [answer]), ['❌ Testni to‘xtatish']]
+    );
+  }
+
   const game = await handleGame(chatId, text, redis);
-  if (game) return send(chatId, game.answer, game.keyboard);
+
+  if (game) {
+    return send(chatId, game.answer, game.keyboard);
+  }
 
   if (text === '📚 O‘zbekiston tarixi') {
     return send(chatId, 'Sinfni tanlang:', GRADES);
@@ -223,11 +332,18 @@ async function onMessage(msg) {
   if (TOPICS[text]) {
     const rows = [];
     const list = TOPICS[text];
+
     for (let i = 0; i < list.length; i += 2) {
       rows.push(list.slice(i, i + 2));
     }
+
     rows.push(['📚 Sinflar ro‘yxati', '⬅️ Bosh menyu']);
-    return send(chatId, `📚 ${text} — O‘zbekiston tarixi\n\nMavzuni tanlang:`, rows);
+
+    return send(
+      chatId,
+      `📚 ${text} — O‘zbekiston tarixi\n\nMavzuni tanlang:`,
+      rows
+    );
   }
 
   if (text === '📚 Sinflar ro‘yxati') {
@@ -259,7 +375,8 @@ async function onMessage(msg) {
   if (text === '📅 Muhim sanalar') {
     return send(
       chatId,
-      '📅 MUHIM TARIXIY SANALAR\n\n' + DATES.map(x => '• ' + x).join('\n'),
+      '📅 MUHIM TARIXIY SANALAR\n\n' +
+      DATES.map(x => '• ' + x).join('\n'),
       MAIN_MENU
     );
   }
@@ -281,10 +398,11 @@ async function onMessage(msg) {
   }
 
   const allTopics = Object.values(TOPICS).flat();
+
   if (allTopics.includes(text)) {
     return send(
       chatId,
-      `📖 ${text}\n\nBu mavzu ARABBOY AI tarix atlasining darslar bo‘limiga kiritilgan.\n\nMavzuning batafsil izohi, muhim sanalari, tarixiy shaxslari va test savollari keyingi kontent yangilanishlarida to‘ldiriladi.`,
+      `📖 ${text}\n\nBu mavzu hali batafsil dars bilan to‘ldirilmagan. Yangi darslar bosqichma-bosqich qo‘shiladi.`,
       [['📚 Sinflar ro‘yxati', '⬅️ Bosh menyu']]
     );
   }
@@ -297,7 +415,11 @@ async function onMessage(msg) {
     );
   }
 
-  return send(chatId, 'Iltimos, menyudagi tugmalardan foydalaning.', MAIN_MENU);
+  return send(
+    chatId,
+    'Iltimos, menyudagi tugmalardan foydalaning.',
+    MAIN_MENU
+  );
 }
 
 module.exports = async function handler(req, res) {
@@ -324,6 +446,7 @@ module.exports = async function handler(req, res) {
     if (req.body && req.body.message) {
       await onMessage(req.body.message);
     }
+
     return res.status(200).json({ ok: true });
   } catch (error) {
     console.error('Webhook xatosi:', error);
